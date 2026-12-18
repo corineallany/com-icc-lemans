@@ -557,13 +557,13 @@ function ProgramSheet() {
         </TabsContent>
         <TabsContent value="equipe" className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Seules les personnes effectivement affectées apparaissent ici. Les membres simplement sollicités restent dans « Participation & besoins » jusqu’à confirmation.
+            Les personnes affectées au programme apparaissent ici. Les services autonomes prévus aux mêmes dates restent affichés séparément.
           </p>
           <Card>
             <CardHeader>
               <CardTitle>Équipe affectée ({actualTeamMembers.length})</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Le pôle de service et les créneaux associés sont indiqués pour chaque personne. La mention « En déplacement » apparaît uniquement si un déplacement est prévu et que la personne y participe.
+                Le service, les créneaux associés et les consignes utiles sont indiqués pour chaque personne.
               </p>
             </CardHeader>
             <CardContent className="space-y-3">
