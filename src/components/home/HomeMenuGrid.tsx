@@ -20,7 +20,7 @@ const ITEMS:Item[]=[
  {key:"recherche",icon:"🔎",title:"Recherche",desc:"Recherche universelle dans toutes les données.",to:"/recherche"},
  {key:"historique",icon:"🕰️",title:"Historique",desc:"Journal des actions et traçabilité.",to:"/historique"},
  {key:"archives",icon:"🗄️",title:"Archives & corbeille",desc:"Éléments archivés, restauration et suppression.",to:"/archives"},
- {key:"exports",icon:"📤",title:"Exports",desc:"Exports Excel des membres, programmes et sollicitations.",to:"/exports"},
+ {key:"exports",icon:"📤",title:"Exports",desc:"Exports Excel des membres, programmes, matériel et journal.",to:"/exports"},
  {key:"nouveau_programme",icon:"＋",title:"Administration / Nouveau programme",desc:"Créer un programme et choisir les services concernés.",to:"/administration",tone:"violet"},
  {key:"parametres",icon:"⚙️",title:"Paramètres",desc:"Structure, droits et configuration.",to:"/parametres",tone:"dark"},
 ];
