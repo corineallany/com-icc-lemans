@@ -41,9 +41,9 @@ function Pilotage(){
   access.programmes==="moi"?p.assignments.some(a=>a.memberIds.includes(member?.id??"")):p.assignments.some(a=>inModuleScope("programmes",a.pole_id))
  ));
  const withTeam=rows.filter(p=>p.assignments.some(a=>access.programmes==="moi"?a.memberIds.includes(member?.id??""):a.memberIds.length>0&&inModuleScope("programmes",a.pole_id)));
- const activeMembers=(members.data?.members??[]).filter((m:any)=>m.status==="active"&&inModuleScope("membres",(members.data?.links??[]).find((l:any)=>l.member_id===m.id)?.pole_id,m.id));
+ const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=access[module];if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return effectivePole==="all"||scope!=="mon_pole";return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&(effectivePole==="mine"||effectivePole===l.pole_id));};\n const activeMembers=(members.data?.members??[]).filter((m:any)=>m.status==="active"&&memberInScope("membres",m.id));
  const memberIds=new Set(activeMembers.map((m:any)=>m.id));
- const pendingAvail=(availability.data??[]).filter((x:any)=>x.status==="pending"&&inModuleScope("indisponibilites",(members.data?.links??[]).find((l:any)=>l.member_id===x.member_id)?.pole_id,x.member_id)).length;
+ const pendingAvail=(availability.data??[]).filter((x:any)=>x.status==="pending"&&memberInScope("indisponibilites",x.member_id)).length;
  const evalPending=(evaluations.data??[]).filter((e:any)=>["submitted","revision_requested"].includes(e.status)&&inModuleScope("evaluations",e.pole_id,e.subject_member_id)).length;
  const lateTasks=(tasks.data??[]).filter((t:any)=>t.status!=="done"&&t.due_date&&t.due_date<today&&inModuleScope("taches",t.pole_id,t.assignee_member_id)).length;
  const canShowConflicts=access.programmes==="tous"&&access.indisponibilites==="tous"&&effectivePole==="all";
