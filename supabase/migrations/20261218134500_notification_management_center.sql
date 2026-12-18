@@ -114,7 +114,7 @@ BEGIN
   INTO v_first_name
   FROM public.members m WHERE m.id = NEW.member_id LIMIT 1;
 
-  IF NEW.type = 'programme_affectation' AND NEW.entity_type = 'program_assignment_members' THEN
+  IF NEW.type IN ('programme_affectation','affectation_directe','programme_retrait') AND NEW.entity_type = 'program_assignment_members' THEN
     SELECT p.title, po.name, coalesce(day_info.service_date,p.start_date), coalesce(day_info.start_time,p.start_time)
     INTO v_program_title,v_pole_name,v_service_date,v_service_time
     FROM public.program_assignment_members am
@@ -189,6 +189,7 @@ BEGIN
   RETURN NEW;
 END;
 $function$;
+
 CREATE OR REPLACE FUNCTION icc_private.notification_maintenance()
  RETURNS void
  LANGUAGE plpgsql
