@@ -31,8 +31,8 @@ const ITEMS:Item[]=[
 
 export function HomeMenuGrid(){
  const [expanded,setExpanded]=useState(false);
- const {role,roles}=useCurrentRole();
- const canManageNotifications=role==="responsable"||(roles??[]).includes("admin_technique");
+ const {role,isTechAdmin}=useCurrentRole();
+ const canManageNotifications=role==="responsable"||isTechAdmin;
  const visibleItems=ITEMS.filter(item=>item.key!=="gestion_notifications"||canManageNotifications);
  return <section className="mt-6">
   <button type="button" aria-expanded={expanded} aria-controls="icc-home-modules" onClick={()=>setExpanded(value=>!value)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/50 p-4 text-left transition-colors hover:bg-violet-50">
