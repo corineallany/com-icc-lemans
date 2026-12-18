@@ -64,7 +64,7 @@ const RECURRENCES = [
   ["trimestriel", "Trimestriel"],
   ["annuel", "Annuel"],
 ];
-type PoleDraft = { selected: boolean; tasks: string };
+type PoleDraft = { selected: boolean };
 type Draft = {
   id: string | null;
   creation_key: string;
@@ -173,7 +173,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
   async function edit(p: ProgramWithDetails) {
     const map: Record<string, PoleDraft> = {};
     p.assignments.forEach(
-      (a) => (map[a.pole_id] = { selected: true, tasks: a.tasks ?? "" }),
+      (a) => (map[a.pole_id] = { selected: true }),
     );
     setPendingFiles([]);
     const t = supabase as any;
@@ -328,11 +328,11 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       for (const [poleId, poleDraft] of selectedPoleEntries) {
         const previous: any = existingByPole.get(poleId);
         if (previous) {
-          const { error } = await db.from("program_assignments").update({ tasks: poleDraft.tasks.trim() || null, is_active: true }).eq("id", previous.id);
+          const { error } = await db.from("program_assignments").update({ is_active: true }).eq("id", previous.id);
           if (error) throw error;
           if (previous.is_active === false) await logAction({ action: "service_reactive_programme", entity: "program", entityId: id, detail: activePoles.find((p) => p.id === poleId)?.name ?? "Service", actorName: actor?.full_name });
         } else {
-          const { error } = await db.from("program_assignments").insert({ program_id: id, pole_id: poleId, tasks: poleDraft.tasks.trim() || null, is_active: true });
+          const { error } = await db.from("program_assignments").insert({ program_id: id, pole_id: poleId, is_active: true });
           if (error) throw error;
           await logAction({ action: "service_ajoute_programme", entity: "program", entityId: id, detail: activePoles.find((p) => p.id === poleId)?.name ?? "Service", actorName: actor?.full_name });
         }
@@ -706,7 +706,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                 </p>
                 <div className="space-y-3">
                   {activePoles.map((pole) => {
-                    const value = draft.poles[pole.id] ?? { selected: false, tasks: "" };
+                    const value = draft.poles[pole.id] ?? { selected: false };
                     return (
                       <div key={pole.id} className="space-y-2 border-b pb-3 last:border-0">
                         <label className="flex items-center gap-2 text-sm font-semibold">
@@ -716,12 +716,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                           })} />
                           {pole.name}
                         </label>
-                        {value.selected ? (
-                          <Textarea rows={2} placeholder="Consignes générales pour ce service (facultatif)…" value={value.tasks} onChange={(e) => setDraft({
-                            ...draft,
-                            poles: { ...draft.poles, [pole.id]: { ...value, tasks: e.target.value } },
-                          })} />
-                        ) : null}
+
                       </div>
                     );
                   })}
