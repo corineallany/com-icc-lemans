@@ -124,11 +124,35 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
   const removePole = useMutation({
     mutationFn: async (assignment: Assignment) => {
       if (!isStaff) throw new Error("Action réservée à la direction.");
-      const { error } = await (supabase as any).from("program_assignments").update({ is_active: false }).eq("id", assignment.id);
+      // Retire d'abord chaque personne via la procédure métier : l'affectation
+      // reste traçable et la personne reçoit la notification de retrait.
+      const linked = (assignmentRows.data ?? []).filter((row: any) =>
+        row.assignment_id === assignment.id &&
+        ["direct", "proposal"].includes(row.assignment_mode) &&
+        !["covered", "withdrawn", "refused"].includes(row.process_status),
+      );
+      for (const row of linked) {
+        const { error } = await (supabase as any).rpc("remove_direct_program_assignment", {
+          p_assignment_member_id: row.id,
+          p_reason: "Service retiré du programme",
+        });
+        if (error) throw error;
+      }
+      const { error } = await (supabase as any)
+        .from("program_assignments")
+        .update({ is_active: false })
+        .eq("id", assignment.id);
       if (error) throw error;
-      await logAction({ action: "service_retire_programme", entity: "program", entityId: programId, detail: poleById.get(assignment.pole_id) ?? "Service", actorName: member?.full_name });
+      await logAction({
+        action: "service_retire_programme",
+        entity: "program",
+        entityId: programId,
+        detail: (poleById.get(assignment.pole_id) ?? "Service") +
+          (linked.length ? ` · ${linked.length} personne(s) retirée(s)` : ""),
+        actorName: member?.full_name,
+      });
     },
-    onSuccess: refresh,
+    onSuccess: async () => { await refresh(); toast.success("Service retiré avec toutes ses personnes affectées. L’historique est conservé."); },
     onError: (e: any) => toast.error(e.message || "Impossible de retirer ce service."),
   });
   if (assignmentRows.isLoading || memberships.isLoading) return <p className="text-sm text-muted-foreground">Chargement des équipes…</p>;
@@ -137,7 +161,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
   const q = search.trim().toLocaleLowerCase("fr");
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h3 className="font-semibold text-icc-violet">Services mobilisés</h3><p className="text-sm text-muted-foreground">Choisis un service, puis coche directement les personnes à affecter. Tu peux modifier l’équipe et les consignes à tout moment.</p></div>
+      <div><h3 className="font-semibold text-icc-violet">Services mobilisés</h3><p className="text-sm text-muted-foreground">Les services sélectionnés dans le modèle ou à la création du programme sont repris automatiquement ici. Il ne reste qu’à affecter les personnes et préciser les consignes. Tu peux modifier l’équipe à tout moment.</p></div>
       {isStaff ? <select aria-label="Ajouter un service" className="h-9 rounded-md border bg-background px-3 text-sm" value="" onChange={(e) => e.target.value && addPole.mutate(e.target.value)}><option value="">+ Ajouter un service</option>{activePoles.filter((p) => !assignments.some((a) => a.pole_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
     </div>
     {assignments.length ? assignments.map((assignment) => {
@@ -145,7 +169,10 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
       const assigned = activeRows.filter((r: any) => r.assignment_id === assignment.id);
       const assignedByMember = new Map(assigned.map((r: any) => [r.member_id, r]));
       return <section key={assignment.id} className="space-y-3 border-b pb-4 last:border-0">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{poleById.get(assignment.pole_id) ?? "Service"}</h4><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{assigned.length} personne(s) affectée(s)</span>{isStaff ? <Button size="sm" variant="ghost" disabled={removePole.isPending} onClick={() => removePole.mutate(assignment)}>Retirer le service</Button> : null}</div></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{poleById.get(assignment.pole_id) ?? "Service"}</h4><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{assigned.length} personne(s) affectée(s)</span>{isStaff ? <Button size="sm" variant="ghost" disabled={removePole.isPending} onClick={() => {
+        const count = activeRows.filter((r: any) => r.assignment_id === assignment.id).length;
+        if (window.confirm(`Retirer le service « ${poleById.get(assignment.pole_id) ?? "Service"} » du programme ? Les ${count} personne(s) affectée(s) seront également retirées et notifiées. L’historique sera conservé.`)) removePole.mutate(assignment);
+      }}>Supprimer le service</Button> : null}</div></div>
         {isStaff ? <>
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une personne…" className="h-9" />
           <div className="grid gap-1 sm:grid-cols-2">{poleMembers.map((m) => {
