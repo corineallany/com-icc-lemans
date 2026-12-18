@@ -19,7 +19,7 @@ type EventSetting = { event_type:string; label:string; enabled:boolean; in_app_e
 type Draft = Omit<EventSetting,"event_type"|"label">;
 const REMINDER_EVENTS=["programme_rappel","autonomous_service_rappel","graphisme_deadline_rappel"];
 const EXAMPLES:Record<string,string>={"{prenom}":"Sarah","{pole}":"Communication","{programme}":"Culte du dimanche","{date}":"20/12/2026","{heure}":"09:00","{heure_suffix}":" à 09:00","{titre}":"Tu es programmé(e)","{message}":"Une nouvelle information concernant ton programme."};
-function preview(value:string){let s=value.replace(/à\\s*\\{programme\\}/gi,"au programme « Culte du dimanche »").replace(/de\\s*\\{programme\\}/gi,"du programme « Culte du dimanche »").replace(/dans\\s+\\{programme\\}/gi,"dans le programme « Culte du dimanche »").replace(/à\\s*\\{pole\\}/gi,"au pôle Communication").replace(/de\\s*\\{pole\\}/gi,"du pôle Communication").replace(/dans\\s+\\{pole\\}/gi,"dans le pôle Communication");return Object.entries(EXAMPLES).reduce((out,[k,v])=>out.split(k).join(v),s);}
+function preview(value:string){let s=value.replace(/à\s*\{programme\}/gi,"au programme « Culte du dimanche »").replace(/de\s*\{programme\}/gi,"du programme « Culte du dimanche »").replace(/dans\s+\{programme\}/gi,"dans le programme « Culte du dimanche »").replace(/à\s*\{pole\}/gi,"au pôle Communication").replace(/de\s*\{pole\}/gi,"du pôle Communication").replace(/dans\s+\{pole\}/gi,"dans le pôle Communication");return Object.entries(EXAMPLES).reduce((out,[k,v])=>out.split(k).join(v),s);}
 
 export const Route=createFileRoute("/_authenticated/gestion-notifications")({component:GestionNotifications});
 function GestionNotifications(){
