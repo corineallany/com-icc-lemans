@@ -9,10 +9,7 @@ import { ProgramParticipationPanel } from "@/components/programs/ProgramParticip
 import { CopyProgramLinkButton } from "@/components/programs/CopyProgramLinkButton";
 import { useCurrentRole } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { canonicalProgramFormat } from "@/lib/programLabels";
-import { detectConflicts } from "@/lib/conflicts";
 import {
-  availabilityQuery,
   formatDate,
   formatDateTime,
   internalNotesQuery,
@@ -27,7 +24,6 @@ import {
   timelineQuery,
   tasksQuery,
   TASK_STATUS_LABEL,
-  type ResponseStatus,
   type Task,
 } from "@/lib/icc";
 import { Badge } from "@/components/ui/badge";
@@ -85,23 +81,11 @@ function ProgramSheet() {
   const programs = useQuery(programsQuery),
     poles = useQuery(polesQuery),
     members = useQuery(membersQuery),
-    availability = useQuery(availabilityQuery),
     documents = useQuery(programDocumentsQuery),
     notes = useQuery(internalNotesQuery),
     timeline = useQuery(timelineQuery("program", id)),
     tasks = useQuery(tasksQuery),
     models = useQuery(programModelsQuery);
-  const responses = useQuery({
-    queryKey: ["program-responses", id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("program_member_responses")
-        .select("*")
-        .eq("program_id", id);
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
   const foundProgram = (programs.data ?? []).find((p) => p.id === id);
   const activePoleIds = new Set((poles.data ?? []).filter((p) => !p.archived && !p.deleted).map((p) => p.id));
   const program = foundProgram ? { ...foundProgram, assignments: foundProgram.assignments.filter((a) => activePoleIds.has(a.pole_id)) } : undefined;
@@ -202,67 +186,6 @@ function ProgramSheet() {
   const assignedIds = [...new Set((program?.assignments ?? []).flatMap((a) => a.memberIds))];
   const teamLocation = (mid: string) =>
     ((program as any)?.travel_member_ids ?? []).includes(mid) ? "travel" : "onsite";
-  const responseOf = (mid: string) => (responses.data ?? []).find((r: any) => r.member_id === mid);
-  const participationRows = participationModes.data ?? [];
-  const participationModeOf = (mid: string) =>
-    participationRows.find((r: any) => r.member_id === mid && r.process_status !== "covered")?.assignment_mode;
-  const requiresResponse =
-    !!member?.id &&
-    participationRows.some(
-      (r: any) =>
-        r.member_id === member.id &&
-        r.assignment_mode === "solicited" &&
-        r.process_status !== "covered",
-    );
-  const participationLabel = (mid: string) => {
-    const mode = participationModeOf(mid);
-    if (mode === "direct") return "Affecté directement";
-    if (mode === "proposal") return "Proposition acceptée";
-    if (mode === "solicited") return responseLabel(responseOf(mid)?.status);
-    return responseLabel(responseOf(mid)?.status);
-  };
-  const conflicts =
-    programs.data && availability.data && members.data
-      ? detectConflicts(programs.data, members.data.members, availability.data).filter(
-          (c) => c.programId === id,
-        )
-      : [];
-  const [editor, setEditor] = useState<ResponseStatus | null>(null),
-    [responseNote, setResponseNote] = useState("");
-  const respond = useMutation({
-    mutationFn: async ({ status, note }: { status: ResponseStatus; note?: string }) => {
-      if (!member?.id) throw new Error("Compte non lié à un équipier.");
-      const clean = note?.trim() || null;
-      const { error } = await (supabase as any).rpc("respond_to_program_solicitation", {
-        p_program_id: id,
-        p_status: status,
-        p_note: clean,
-      });
-      if (error) throw error;
-      await logAction({
-        action: "reponse_affectation",
-        entity: "program",
-        entityId: id,
-        detail: responseLabel(status),
-        actorName: member.full_name,
-      });
-    },
-    onSuccess: async () => {
-      setEditor(null);
-      setResponseNote("");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["program-responses", id] }),
-        qc.invalidateQueries({ queryKey: ["program-sheet-participation-modes", id] }),
-        qc.invalidateQueries({ queryKey: ["program-assignment-modes", id] }),
-        qc.invalidateQueries({ queryKey: ["programs"] }),
-        qc.invalidateQueries({ queryKey: ["program-staffing-needs", id] }),
-      ]);
-      toast.success("Réponse enregistrée et actualisée");
-    },
-    onError: (error: any) => {
-      toast.error(error?.message || "Impossible d’enregistrer ta réponse. Réessaie.");
-    },
-  });
   const setTeamLocation = useMutation({
     mutationFn: async ({
       memberId,
@@ -495,7 +418,7 @@ function ProgramSheet() {
             tasks={programTasks}
             documents={documents.data ?? []}
             notes={notes.data ?? []}
-            responses={responses.data ?? []}
+            responses={[]}
             memberName={memberName}
             poleName={poleName}
           />
@@ -557,7 +480,7 @@ function ProgramSheet() {
                       {daySlots.length ? <div className="mt-2 space-y-2">{daySlots.map((slot: any) => (
                         <div key={slot.id} className="rounded-md bg-muted/60 p-2 text-sm">
                           <b>{slot.label || "Créneau"}</b> · {slot.actual_start_date && slot.actual_start_date !== day.service_date ? `${formatDate(slot.actual_start_date)} · ` : ""}{slot.start_time || "—"} → {slot.end_time || "—"}{slot.actual_end_date && slot.actual_start_date && slot.actual_end_date !== slot.actual_start_date ? <span className="text-muted-foreground"> · fin le {formatDate(slot.actual_end_date)}</span> : null}
-                          {slot.required_count ? <span> · Besoin : {slot.required_count} personne(s)</span> : null}
+                          
                         </div>
                       ))}</div> : null}
                     </div>
@@ -572,18 +495,7 @@ function ProgramSheet() {
             </Card>
           ) : null}
 
-          {conflicts.length ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Conflits et alertes</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {conflicts.map((c, i) => (
-                  <p key={i}>{c.message}</p>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
+
         </TabsContent>
         <TabsContent value="participation" className="space-y-4">
           <ProgramParticipationPanel
