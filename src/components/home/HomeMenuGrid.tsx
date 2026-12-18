@@ -15,7 +15,6 @@ const ITEMS:Item[]=[
  {key:"disponibilites",icon:"🕒",title:"Disponibilités",desc:"Déclarer ses indisponibilités personnelles.",to:"/disponibilites"},
  {key:"taches",icon:"📋",title:"Tâches",desc:"Étapes, priorités et préparation des programmes.",to:"/taches"},
  {key:"modeles",icon:"🧩",title:"Modèles de programme",desc:"Modèles réutilisables avec les services à prévoir.",to:"/modeles"},
- {key:"post_service",icon:"📝",title:"Post-service",desc:"Compte rendu après chaque programme réalisé.",to:"/post-service"},
  {key:"evaluations",icon:"⭐",title:"Évaluations",desc:"Évaluations opérationnelles, référents et leadership.",to:"/evaluations"},
  {key:"recherche",icon:"🔎",title:"Recherche",desc:"Recherche universelle dans toutes les données.",to:"/recherche"},
  {key:"historique",icon:"🕰️",title:"Historique",desc:"Journal des actions et traçabilité.",to:"/historique"},
