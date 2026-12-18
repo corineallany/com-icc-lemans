@@ -9,8 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 
-type Assignment = { id: string; pole_id: string; tasks?: string | null; memberIds: string[] };
-type Props = { programId: string; programTitle: string; assignments: Assignment[]; members: any[]; poles: any[] };
+type Assignment = { id: string; pole_id: string; tasks?: string | null };
+type Props = { programId: string; assignments: Assignment[]; members: any[]; poles: any[] };
 
 export function ProgramParticipationPanel({ programId, assignments, members, poles }: Props) {
   const { isStaff, member } = useCurrentRole();
