@@ -398,30 +398,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         )
       )
         throw new Error("Chaque créneau doit avoir une date, une heure de début et une heure de fin différentes. Un créneau peut se terminer après minuit.");
-      if (v.detailed_scheduling) {
-        for (const [poleId, poleDraft] of Object.entries(v.poles).filter(([, x]) => x.selected)) {
-          const solicitedMembers = poleDraft.memberIds.filter((memberId) => (poleDraft.memberModes?.[memberId] ?? "direct") === "solicited");
-          if (!solicitedMembers.length) continue;
-          const neededSlots = v.serviceSlots.filter((slot) => {
-            const count = poleDraft.requiredBySlot?.[slot.key];
-            return count !== "" && count != null && Number(count) >= 1;
-          });
-          if (!neededSlots.length) {
-            const poleName = activePoles.find((p) => p.id === poleId)?.name ?? "ce pôle";
-            throw new Error(`Renseigne au moins un effectif nécessaire pour ${poleName} avant d’envoyer les sollicitations.`);
-          }
-          if (v.slot_selection_mode === "organizer") {
-            for (const memberId of solicitedMembers) {
-              const selectedKeys = poleDraft.memberSlotIds?.[memberId] ?? v.serviceSlots.map((slot) => slot.key);
-              if (!neededSlots.some((slot) => selectedKeys.includes(slot.key))) {
-                const memberName = allMembers.find((m: any) => m.id === memberId)?.full_name ?? "ce membre";
-                throw new Error(`Sélectionne au moins un créneau avec un besoin renseigné pour ${memberName}.`);
-              }
-            }
-          }
-        }
-      }
-      const selectedPoles = { ...v.poles };
       const targetPoles = Object.entries(selectedPoles).filter(([, x]) => x.selected).map(([id]) => id);
       const check = await (supabase as any).rpc("check_program_write_access", { p_program_id: v.id ?? null, p_poles: targetPoles, p_generate: dates.length > 1 });
       if (check.error) throw check.error;
@@ -462,9 +438,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         recurrence: v.recurrence || null,
         recurrence_until: v.recurrence === "ponctuel" ? null : v.recurrence_until || null,
         recurrence_rule: v.recurrence_rule,
-        travel_member_ids: canonicalProgramFormat(v.format).startsWith("deplacement")
-          ? v.travel_member_ids
-          : [],
+        travel_member_ids: [],
         audience: v.audience || null,
         onsite: v.onsite.trim() || null,
         travel: v.travel.trim() || null,
@@ -490,112 +464,35 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
           if (r.error) throw new Error(r.error.message);
         }
       }
-      const oldAssignments =
-        (programs.data ?? []).find((p) => p.id === id)?.assignments ?? [];
-      const old = oldAssignments.map((a) => a.id);
-      const previousParticipation = old.length
-        ? await (supabase as any)
-            .from("program_assignment_members")
-            .select("assignment_id,member_id,assignment_mode,assigned_at,assigned_by,process_status")
-            .in("assignment_id", old)
-        : { data: [], error: null };
-      if (previousParticipation.error) throw previousParticipation.error;
-      const oldPoleByAssignment = new Map(oldAssignments.map((a) => [a.id, a.pole_id]));
-      const previousByPoleMember = new Map(
-        (previousParticipation.data ?? []).map((r: any) => [
-          `${oldPoleByAssignment.get(r.assignment_id)}::${r.member_id}`,
-          r,
-        ]),
-      );
-      if (old.length)
-        await supabase.from("program_assignment_members").delete().in("assignment_id", old);
-      await supabase.from("program_assignments").delete().eq("program_id", id);
-      const sel = Object.entries(selectedPoles).filter(([, x]) => x.selected),
-        rows = sel.map(([pole_id, x]) => ({
-          id: newId("pa"),
-          program_id: id,
-          pole_id,
-          tasks: x.tasks.trim() || null,
-        }));
-      if (rows.length) {
-        const x = await supabase.from("program_assignments").insert(rows);
-        if (x.error) throw new Error(x.error.message);
-      }
-      const directByPole = new Map<string, Set<string>>();
-      for (const s of v.serviceSlots)
-        for (const mid of s.memberIds) {
-          const poleId = s.pole_id || links.find((l: any) => l.member_id === mid && targetPoles.includes(l.pole_id))?.pole_id;
-          if (poleId) {
-            if (!directByPole.has(poleId)) directByPole.set(poleId, new Set());
-            directByPole.get(poleId)!.add(mid);
-          }
-        }
-      const mr = rows.flatMap((a, i) =>
-        [...new Set([
-          ...sel[i][1].memberIds.filter((memberId) => (sel[i][1].memberModes?.[memberId] ?? "direct") === "direct"),
-          ...(directByPole.get(a.pole_id) ?? []),
-        ])].map(
-          (member_id) => {
-            const previous: any = previousByPoleMember.get(`${a.pole_id}::${member_id}`);
-            const assignment_mode = sel[i][1].memberModes?.[member_id] ?? previous?.assignment_mode ?? "direct";
-            return {
-              assignment_id: a.id,
-              member_id,
-              assignment_mode,
-              process_status: previous?.process_status ?? "active",
-              assigned_at:
-                assignment_mode === "solicited"
-                  ? null
-                  : previous?.assigned_at ?? new Date().toISOString(),
-              assigned_by: assignment_mode === "solicited" ? null : previous?.assigned_by ?? null,
-            };
-          },
-        ),
-      );
-      let savedMembers: any[] = [];
-      if (mr.length) {
-        const x = await (supabase as any)
-          .from("program_assignment_members")
-          .insert(mr)
-          .select("id,assignment_id,member_id");
-        if (x.error) throw new Error(x.error.message);
-        savedMembers = x.data ?? [];
-      }
-      // Send solicitations through the established server workflow so it creates
-      // the pending response and notification with the same authorization checks.
-      for (const assignment of rows) {
-        const poleDraft = selectedPoles[assignment.pole_id];
-        for (const memberId of poleDraft.memberIds) {
-          if ((poleDraft.memberModes?.[memberId] ?? "direct") !== "solicited") continue;
-          // Per-slot solicitations are sent after the new slot IDs exist, with the
-          // selected slot list and its precise notification. Global solicitations
-          // (and simple programmes) keep the existing programme-wide workflow.
-          if (v.detailed_scheduling && v.slot_selection_mode === "organizer") continue;
-          const { error } = await (supabase as any).rpc("solicit_program_member", {
-            p_assignment_id: assignment.id,
-            p_member_id: memberId,
-          });
-          if (error) throw error;
-        }
-      }
-
-      // Reload member rows so both direct assignments and newly created solicitations
-      // can be linked to the precise service slots selected in the pole block.
-      const savedAssignmentIds = rows.map((row) => row.id);
-      if (savedAssignmentIds.length) {
-        const savedRows = await (supabase as any)
-          .from("program_assignment_members")
-          .select("id,assignment_id,member_id")
-          .in("assignment_id", savedAssignmentIds);
-        if (savedRows.error) throw savedRows.error;
-        savedMembers = savedRows.data ?? [];
-      } else {
-        savedMembers = [];
-      }
-
       const db = supabase as any;
-      await db.from("program_service_slots").delete().eq("program_id", id);
-      await db.from("program_days").delete().eq("program_id", id);
+      const { data: existingAssignments, error: existingAssignmentsError } = await db
+        .from("program_assignments")
+        .select("id,pole_id,tasks,is_active")
+        .eq("program_id", id);
+      if (existingAssignmentsError) throw existingAssignmentsError;
+      const existingByPole = new Map((existingAssignments ?? []).map((a: any) => [a.pole_id, a]));
+      const selectedPoleEntries = Object.entries(selectedPoles).filter(([, value]) => value.selected);
+      for (const [poleId, poleDraft] of selectedPoleEntries) {
+        const previous: any = existingByPole.get(poleId);
+        if (previous) {
+          const { error } = await db.from("program_assignments").update({ tasks: poleDraft.tasks.trim() || null, is_active: true }).eq("id", previous.id);
+          if (error) throw error;
+          if (previous.is_active === false) await logAction({ action: "service_reactive_programme", entity: "program", entityId: id, detail: activePoles.find((p) => p.id === poleId)?.name ?? "Service", actorName: actor?.full_name });
+        } else {
+          const { error } = await db.from("program_assignments").insert({ program_id: id, pole_id: poleId, tasks: poleDraft.tasks.trim() || null, is_active: true });
+          if (error) throw error;
+          await logAction({ action: "service_ajoute_programme", entity: "program", entityId: id, detail: activePoles.find((p) => p.id === poleId)?.name ?? "Service", actorName: actor?.full_name });
+        }
+      }
+      const selectedIds = new Set(selectedPoleEntries.map(([poleId]) => poleId));
+      for (const previous of existingAssignments ?? []) {
+        if (!selectedIds.has(previous.pole_id) && previous.is_active !== false) {
+          const { error } = await db.from("program_assignments").update({ is_active: false }).eq("id", previous.id);
+          if (error) throw error;
+          await logAction({ action: "service_retire_programme", entity: "program", entityId: id, detail: activePoles.find((p) => p.id === previous.pole_id)?.name ?? "Service", actorName: actor?.full_name });
+        }
+      }
+      // Keep existing days and slots so previous member-slot history is preserved.
       if (v.detailed_scheduling) {
         // A slot after midnight can still belong to the logical service day that began the previous evening.
         // For a single overnight program, normalize early-morning slots on end_date back to start_date.
@@ -651,82 +548,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
           .select("id,position");
         if (slotIns.error) throw slotIns.error;
 
-        // Staffing requirements are stored separately from the time slots:
-        // one time slot can have independent headcounts for several poles.
-        const needRows = rows.flatMap((assignment) => {
-          const poleDraft = selectedPoles[assignment.pole_id];
-          return v.serviceSlots.flatMap((slot, slotIndex) => {
-            const rawCount = poleDraft?.requiredBySlot?.[slot.key];
-            if (rawCount === undefined || rawCount === "" || Number(rawCount) < 1) return [];
-            const savedSlot = (slotIns.data ?? []).find((saved: any) => saved.position === slotIndex);
-            return savedSlot
-              ? [{
-                  assignment_id: assignment.id,
-                  service_slot_id: savedSlot.id,
-                  required_count: Math.max(1, Math.floor(Number(rawCount))),
-                }]
-              : [];
-          });
-        });
-        if (needRows.length) {
-          const needsInsert = await db.from("program_assignment_slot_needs").insert(needRows);
-          if (needsInsert.error) throw needsInsert.error;
-        }
-
-        const memberSlots = rows.flatMap((assignment) => {
-          const poleDraft = selectedPoles[assignment.pole_id];
-          return v.serviceSlots.flatMap((slot, slotIndex) => {
-            const savedSlot = (slotIns.data ?? []).find((saved: any) => saved.position === slotIndex);
-            if (!savedSlot) return [];
-            return poleDraft.memberIds.flatMap((memberId) => {
-              const memberMode = poleDraft.memberModes?.[memberId] ?? "direct";
-              // Global solicitations let the member choose later. In per-slot mode,
-              // the server RPC below creates precise links for solicited members.
-              if (memberMode === "solicited" && (v.slot_selection_mode === "member" || v.slot_selection_mode === "organizer")) return [];
-              const selectedSlots = poleDraft.memberSlotIds?.[memberId] ?? v.serviceSlots.map((item) => item.key);
-              if (!selectedSlots.includes(slot.key)) return [];
-              const am = savedMembers.find(
-                (m: any) => m.assignment_id === assignment.id && m.member_id === memberId,
-              );
-              return am
-                ? [{
-                    assignment_member_id: am.id,
-                    program_day_id: dayByDate.get(logicalServiceDate(slot)),
-                    service_slot_id: savedSlot.id,
-                    start_time: slot.start_time,
-                    end_time: slot.end_time,
-                  }]
-                : [];
-            });
-          });
-        });
-        if (memberSlots.length) {
-          const x = await db.from("program_assignment_member_slots").insert(memberSlots);
-          if (x.error) throw x.error;
-        }
-
-        if (v.slot_selection_mode === "organizer") {
-          for (const assignment of rows) {
-            const poleDraft = selectedPoles[assignment.pole_id];
-            for (const memberId of poleDraft.memberIds) {
-              if ((poleDraft.memberModes?.[memberId] ?? "direct") !== "solicited") continue;
-              const selectedKeys = poleDraft.memberSlotIds?.[memberId] ?? v.serviceSlots.map((item) => item.key);
-              const serviceSlotIds = v.serviceSlots.flatMap((slot, slotIndex) => {
-                if (!selectedKeys.includes(slot.key)) return [];
-                const savedSlot = (slotIns.data ?? []).find((saved: any) => saved.position === slotIndex);
-                return savedSlot ? [savedSlot.id] : [];
-              });
-              if (!serviceSlotIds.length) throw new Error("Sélectionne au moins un créneau pour chaque personne sollicitée dans le mode créneau par créneau.");
-              const { error } = await db.rpc("solicit_program_member_for_slots", {
-                p_assignment_id: assignment.id,
-                p_member_id: memberId,
-                p_service_slot_ids: serviceSlotIds,
-              });
-              if (error) throw error;
-            }
-          }
-        }
-      }
       await uploadFiles(id);
       if (dates.length > 1) {
         const generated = await (supabase as any).rpc("generate_program_occurrences", {
