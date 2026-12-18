@@ -6,7 +6,7 @@ type Item={key:string;icon:string;title:string;desc:string;to:string;tone?:"defa
 const ITEMS:Item[]=[
  {key:"planning",icon:"📅",title:"Planning",desc:"Calendrier général et liste chronologique.",to:"/planning"},
  {key:"programmes",icon:"☑️",title:"Programmes",desc:"Calendrier et fiches détaillées des événements.",to:"/programmes"},
- {key:"services_autonomes",icon:"🔄",title:"Service autonome",desc:"Modèles, périodes personnalisées et positionnements indépendants des programmes.",to:"/services-autonomes"},
+ {key:"services_autonomes",icon:"🔄",title:"Service autonome",desc:"Modèles, périodes personnalisées et affectations directes indépendantes des programmes.",to:"/services-autonomes"},
  {key:"trombinoscope",icon:"👥",title:"Trombinoscope",desc:"Membres, rôles, pôles et intégration.",to:"/trombinoscope"},
  {key:"formations",icon:"🎓",title:"Formations",desc:"Parcours par pôle, progression et validations.",to:"/formations"},
  {key:"poles",icon:"🗂️",title:"Pôles",desc:"Référents et organisation des pôles.",to:"/poles"},
