@@ -21,13 +21,6 @@ const SECTION_LABELS: Record<ExportSection, string> = {
   documents: "Documents & notes",
 };
 
-const responseLabel = (status?: string | null) => ({
-  available: "Accepté",
-  partial: "Accepté partiellement",
-  unavailable: "Refusé",
-  pending: "En attente",
-}[status ?? ""] ?? status ?? "En attente");
-
 const esc = (value: unknown) => String(value ?? "—")
   .replaceAll("&", "&amp;")
   .replaceAll("<", "&lt;")
