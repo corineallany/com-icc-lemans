@@ -446,7 +446,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         resource_link: v.resource_link.trim() || null,
         general_note: v.general_note.trim() || null,
         detailed_scheduling: v.detailed_scheduling,
-        slot_selection_mode: v.slot_selection_mode === "member" ? "recipient_choice" : "organizer",
+        slot_selection_mode: "organizer",
       };
       const table = (supabase as any).from("programs");
       if (v.id) {
@@ -493,7 +493,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         }
       }
       // Keep existing days and slots so previous member-slot history is preserved.
-      if (v.detailed_scheduling) {
+      if (v.detailed_scheduling && !v.id) {
         // A slot after midnight can still belong to the logical service day that began the previous evening.
         // For a single overnight program, normalize early-morning slots on end_date back to start_date.
         const nextDate = (date: string) => {
@@ -547,6 +547,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
           .insert(slotRows)
           .select("id,position");
         if (slotIns.error) throw slotIns.error;
+      }
 
       await uploadFiles(id);
       if (dates.length > 1) {
