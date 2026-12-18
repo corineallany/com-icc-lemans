@@ -270,6 +270,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       const check = await (supabase as any).rpc("check_program_write_access", { p_program_id: v.id ?? null, p_poles: targetPoles, p_generate: dates.length > 1 });
       if (check.error) throw check.error;
       let id = v.id ?? newId("p");
+      let isNewProgram = !v.id;
       const payload = {
         creation_key: v.creation_key,
         title: v.title.trim(),
@@ -308,6 +309,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         if (existing.error) throw new Error(existing.error.message);
         if (existing.data?.id) {
           id = existing.data.id;
+          isNewProgram = false;
           const r = await table.update(payload).eq("id", id);
           if (r.error) throw new Error(r.error.message);
         } else {
@@ -344,7 +346,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         }
       }
       // Keep existing days and slots so previous member-slot history is preserved.
-      if (v.detailed_scheduling && !v.id) {
+      if (v.detailed_scheduling && isNewProgram) {
         // A slot after midnight can still belong to the logical service day that began the previous evening.
         // For a single overnight program, normalize early-morning slots on end_date back to start_date.
         const nextDate = (date: string) => {
@@ -398,7 +400,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         if (generated.error) throw generated.error;
       }
       await logAction({
-        action: v.id ? "programme_modifie" : "programme_cree",
+        action: isNewProgram ? "programme_cree" : "programme_modifie",
         entity: "program",
         entityId: id,
         detail: v.title,
