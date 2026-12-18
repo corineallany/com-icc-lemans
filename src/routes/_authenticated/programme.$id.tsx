@@ -490,7 +490,6 @@ function ProgramSheet() {
         <TabsContent value="participation" className="space-y-4">
           <ProgramParticipationPanel
             programId={id}
-            programTitle={program.title}
             assignments={program.assignments as any}
             members={(members.data?.members ?? []) as any}
             poles={(poles.data ?? []) as any}
