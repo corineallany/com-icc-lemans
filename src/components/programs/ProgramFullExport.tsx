@@ -10,7 +10,6 @@ type ProgramFullExportProps = {
   tasks: any[];
   documents: any[];
   notes: any[];
-  responses: any[];
   memberName: Map<string, string>;
   poleName: Map<string, string>;
 };
@@ -36,7 +35,7 @@ const esc = (value: unknown) => String(value ?? "—")
   .replaceAll('"', "&quot;")
   .replaceAll("'", "&#039;");
 
-export function ProgramFullExport({ program, tasks, documents, notes, responses, memberName, poleName }: ProgramFullExportProps) {
+export function ProgramFullExport({ program, tasks, documents, notes, memberName, poleName }: ProgramFullExportProps) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Record<ExportSection, boolean>>({ infos: true, tasks: true, team: true, documents: true });
   const sections = Object.keys(SECTION_LABELS) as ExportSection[];
@@ -47,7 +46,6 @@ export function ProgramFullExport({ program, tasks, documents, notes, responses,
 
   const exportSheet = () => {
     if (!anySelected) return;
-    const responseOf = (memberId: string) => responses.find((response: any) => response.member_id === memberId);
     const infoRows = [
       ["Statut", STATUS_LABEL[program.status] ?? program.status],
       ["Date", formatDate(program.start_date)],
@@ -63,7 +61,7 @@ export function ProgramFullExport({ program, tasks, documents, notes, responses,
     ];
     const infoHtml = `<section><h2>Informations</h2><div class="grid">${infoRows.map(([label, value]) => `<div class="field"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("")}</div></section>`;
     const tasksHtml = `<section><h2>Tâches / checklist</h2>${tasks.length ? `<ul>${tasks.map((task: any) => `<li>${task.status === "done" ? "☑" : "☐"} ${esc(task.title)}${task.pole_id ? ` <small>· ${esc(poleName.get(task.pole_id) ?? task.pole_id)}</small>` : ""}</li>`).join("")}</ul>` : "<p>Aucune tâche.</p>"}</section>`;
-    const teamHtml = `<section><h2>Équipe du jour</h2>${(program.assignments ?? []).length ? (program.assignments ?? []).map((assignment: any) => `<div class="team"><h3>${esc(poleName.get(assignment.pole_id) ?? "Pôle")}</h3>${assignment.tasks ? `<p>${esc(assignment.tasks)}</p>` : ""}${(assignment.memberIds ?? []).length ? `<ul>${assignment.memberIds.map((memberId: string) => { const response = responseOf(memberId); const location = response?.team_location === "travel" ? "En déplacement" : response?.team_location === "onsite" ? "Sur place" : "Répartition à préciser"; return `<li><strong>${esc(memberName.get(memberId) ?? memberId)}</strong> · ${esc(responseLabel(response?.status))}${program.travel ? ` · ${esc(location)}` : ""}</li>`; }).join("")}</ul>` : "<p>Aucun membre affecté.</p>"}</div>`).join("") : "<p>Aucune équipe affectée.</p>"}</section>`;
+    const teamHtml = `<section><h2>Équipe du jour</h2>${(program.assignments ?? []).length ? (program.assignments ?? []).map((assignment: any) => `<div class="team"><h3>${esc(poleName.get(assignment.pole_id) ?? "Pôle")}</h3>${assignment.tasks ? `<p>${esc(assignment.tasks)}</p>` : ""}${(assignment.memberIds ?? []).length ? `<ul>${assignment.memberIds.map((memberId: string) => `<li><strong>${esc(memberName.get(memberId) ?? memberId)}</strong></li>`).join("")}</ul>` : "<p>Aucun membre affecté.</p>"}</div>`).join("") : "<p>Aucune équipe affectée.</p>"}</section>`;
     const programDocuments = documents.filter((document: any) => document.program_id === program.id);
     const programNotes = notes.filter((note: any) => note.entity === "program" && note.entity_id === program.id);
     const documentsHtml = `<section><h2>Documents & notes</h2><h3>Documents</h3>${programDocuments.length ? `<ul>${programDocuments.map((document: any) => `<li>${esc(document.title)}${document.url ? ` — ${esc(document.url)}` : ""}</li>`).join("")}</ul>` : "<p>Aucun document.</p>"}<h3>Notes</h3>${programNotes.length ? programNotes.map((note: any) => `<div class="note"><p>${esc(note.body)}</p><small>${esc(note.author_name ?? "")} ${note.created_at ? `· ${esc(formatDateTime(note.created_at))}` : ""}</small></div>`).join("") : "<p>Aucune note.</p>"}</section>`;
