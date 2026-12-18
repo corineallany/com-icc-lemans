@@ -29,7 +29,7 @@ BEGIN
       LEFT JOIN public.program_assignment_member_slots ms ON ms.assignment_member_id = am.id AND ms.program_day_id = d.id
       LEFT JOIN public.program_service_slots ss ON ss.id = ms.service_slot_id
       WHERE d.program_id = p.id AND d.service_date >= v_today
-      ORDER BY d.service_date, coalesce(ms.start_time, ss.start_time, d.start_time)
+      ORDER BY d.service_date
       LIMIT 1
     ) day_info ON true
     WHERE am.id::text = NEW.entity_id AND am.member_id = NEW.member_id
@@ -58,7 +58,7 @@ BEGIN
       LEFT JOIN public.program_assignment_member_slots ms ON ms.assignment_member_id = am.id AND ms.program_day_id = d.id
       LEFT JOIN public.program_service_slots ss ON ss.id = ms.service_slot_id
       WHERE d.program_id = p.id AND d.service_date = v_today + 1
-      ORDER BY d.service_date, coalesce(ms.start_time, ss.start_time, d.start_time)
+      ORDER BY d.service_date
       LIMIT 1
     ) day_info ON true
     WHERE p.id = NEW.entity_id
