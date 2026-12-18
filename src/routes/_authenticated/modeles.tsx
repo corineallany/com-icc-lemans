@@ -410,11 +410,9 @@ function Modeles() {
               <Field label="Première date">
                 <Input type="date" value={generation.start} onChange={(e) => setGeneration({ ...generation, start: e.target.value })} />
               </Field>
-              {true ? (
-                <Field label="Répéter jusqu’au">
-                  <Input type="date" min={generation.start} value={generation.until} onChange={(e) => setGeneration({ ...generation, until: e.target.value })} />
-                </Field>
-              ) : null}
+              <Field label="Répéter jusqu’au">
+                <Input type="date" min={generation.start} value={generation.until} onChange={(e) => setGeneration({ ...generation, until: e.target.value })} />
+              </Field>
               <p className="text-sm">Chaque programme pourra être adapté individuellement.</p>
             </div>
           ) : null}
