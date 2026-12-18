@@ -48,7 +48,7 @@ BEGIN
  -- Autonomous services: reminders are based on the service slot date.
  FOR r IN
   SELECT s.id,s.period_id,s.label,s.starts_at,am.user_id,mo.name service_name,m.id member_id,
-   coalesce(es.offset_minutes,1440) reminder_minutes_before
+   coalesce(es.send_time,time '21:00') reminder_send_time
   FROM public.autonomous_service_slots s
   JOIN public.autonomous_service_periods p ON p.id=s.period_id
   JOIN public.autonomous_service_models mo ON mo.id=p.model_id
@@ -64,7 +64,7 @@ BEGIN
  -- Graphisme: the reminder is tied to the delivery deadline, not the programme date.
  FOR r IN
   SELECT s.id,s.period_id,s.program_id,s.label,s.deadline_at,am.user_id,m.id member_id,
-   coalesce(es.offset_minutes,1440) reminder_minutes_before
+   coalesce(es.send_time,time '21:00') reminder_send_time
   FROM public.autonomous_service_slots s
   JOIN public.autonomous_service_periods p ON p.id=s.period_id
   JOIN public.autonomous_service_models mo ON mo.id=p.model_id
@@ -108,4 +108,4 @@ BEGIN
  END LOOP;
  UPDATE public.notifications SET push_status='failed',push_error=coalesce(push_error,'Nombre maximal de tentatives atteint') WHERE push_status IN ('processing','retry') AND push_attempts>=5 AND push_next_attempt<=stamp;
 END; $function$
-;
+
