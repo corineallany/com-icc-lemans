@@ -98,6 +98,16 @@ function ServicesAutonomes() {
     },
   });
 
+  const changeLog = useQuery({
+    queryKey: ["autonomous-service-change-log", activePeriod?.id],
+    enabled: !!activePeriod?.id,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("autonomous_service_change_log").select("*").eq("period_id", activePeriod.id).order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const activeAssignmentsFor = (slotId: string) => (assignments.data ?? []).filter((a: any) => a.slot_id === slotId && a.status === "confirmed");
   const namesFor = (slotId: string) => activeAssignmentsFor(slotId).map((a: any) => allowedMembers.find((m: any) => m.auth_user_id === a.user_id)?.full_name ?? "Équipier");
   const selectedSlot = (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === detailDate);
@@ -280,6 +290,17 @@ function ServicesAutonomes() {
         <div><Label>Personnes de service</Label><div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}</label>)}</div></div>
         <div><Label>Consignes et tâches à effectuer</Label><Textarea value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Décris précisément ce que la ou les personnes doivent faire…" rows={4}/></div>
         <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => setView("calendar")}>Annuler</Button></div>
+        <div className="border-t pt-4">
+          <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Historique des modifications</h3><p className="text-xs text-muted-foreground">Les anciennes affectations restent conservées, même après retrait.</p></div><span className="text-xs text-muted-foreground">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length} action(s)</span></div>
+          {(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length === 0 ? <p className="text-sm text-muted-foreground">Aucune modification enregistrée pour cette date.</p> :
+            <ol className="space-y-3">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).map((entry: any) => {
+              const personId = entry.after_data?.user_id ?? entry.before_data?.user_id;
+              const person = (members.data ?? []).find((m: any) => m.auth_user_id === personId)?.full_name ?? "Personne";
+              const actor = (members.data ?? []).find((m: any) => m.auth_user_id === entry.actor_id)?.full_name ?? "Membre de l'équipe";
+              const action = entry.action === "person_added" ? "a ajouté" : entry.action === "person_removed" ? "a retiré" : entry.action === "instructions_updated" ? "a modifié les consignes" : "a modifié l'affectation";
+              return <li key={entry.id} className="rounded-lg bg-muted/40 px-3 py-2 text-sm"><div><b>{actor}</b> {action}{entry.action.startsWith("person_") ? <> <b>{person}</b></> : null}</div><div className="mt-1 text-xs text-muted-foreground">{new Date(entry.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</div></li>;
+            })}</ol>}
+        </div>
       </CardContent></Card>
     </div>}
   </AppShell>;
