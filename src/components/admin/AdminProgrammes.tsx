@@ -173,7 +173,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
   async function edit(p: ProgramWithDetails) {
     const map: Record<string, PoleDraft> = {};
     p.assignments.forEach(
-      (a) => (map[a.pole_id] = { selected: true, tasks: a.tasks ?? "", memberIds: a.memberIds, requiredBySlot: {}, memberModes: {}, memberSlotIds: {} }),
+      (a) => (map[a.pole_id] = { selected: true, tasks: a.tasks ?? "" }),
     );
     setPendingFiles([]);
     const t = supabase as any;
@@ -187,98 +187,13 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       toast.error("Impossible de charger les créneaux.");
       return;
     }
-    const memberRows = p.assignments.length
-      ? await t
-          .from("program_assignment_members")
-          .select("id,assignment_id,member_id,assignment_mode")
-          .in(
-            "assignment_id",
-            p.assignments.map((a) => a.id),
-          )
-      : { data: [], error: null };
-    const needRes = p.assignments.length && (slotRes.data ?? []).length
-      ? await t
-          .from("program_assignment_slot_needs")
-          .select("assignment_id,service_slot_id,required_count")
-          .in("assignment_id", p.assignments.map((a: any) => a.id))
-          .in("service_slot_id", (slotRes.data ?? []).map((s: any) => s.id))
-      : { data: [], error: null };
-    const memberSlots = (slotRes.data ?? []).length
-      ? await t
-          .from("program_assignment_member_slots")
-          .select("assignment_member_id,service_slot_id")
-          .in(
-            "service_slot_id",
-            slotRes.data.map((s: any) => s.id),
-          )
-      : { data: [], error: null };
-    if (memberRows.error || memberSlots.error || needRes.error) {
-      toast.error("Impossible de charger les besoins ou affectations des créneaux.");
-      return;
-    }
-    const dayMap = new Map((dayRes.data ?? []).map((d: any) => [d.id, d.service_date]));
-    const assignmentMap = new Map(p.assignments.map((a: any) => [a.id, a.pole_id]));
-    for (const memberAssignment of (memberRows.data ?? []) as any[]) {
-      const poleId = assignmentMap.get(memberAssignment.assignment_id);
-      if (!poleId) continue;
-      const existing = map[poleId] ?? { selected: true, tasks: "", memberIds: [], requiredBySlot: {}, memberModes: {}, memberSlotIds: {} };
-      map[poleId] = {
-        ...existing,
-        memberModes: {
-          ...(existing.memberModes ?? {}),
-          [memberAssignment.member_id]: memberAssignment.assignment_mode === "solicited" ? "solicited" : "direct",
-        },
-      };
-    }
     const serviceSlots: ServiceSlotDraft[] = (slotRes.data ?? []).map((s: any) => ({
       key: s.id,
       service_date: s.actual_start_date ?? dayMap.get(s.program_day_id) ?? p.start_date ?? "",
       label: s.label ?? "",
       start_time: s.start_time ?? "",
       end_time: s.end_time ?? "",
-      required_count: s.required_count ?? 1,
-      deadline_override: s.response_deadline_offset_value != null,
-      response_deadline_offset_value: s.response_deadline_offset_value == null ? "" : String(s.response_deadline_offset_value),
-      response_deadline_offset_unit: s.response_deadline_offset_unit === "days" ? "days" : "hours",
-      response_deadline_anchor: s.response_deadline_anchor === "program" ? "program" : "slot",
-      // Legacy pole/member fields are intentionally no longer edited inside a slot.
-      pole_id: "",
-      memberIds: [],
     }));
-    for (const memberSlot of (memberSlots.data ?? []) as any[]) {
-      const memberAssignment = (memberRows.data ?? []).find((row: any) => row.id === memberSlot.assignment_member_id);
-      const poleId = memberAssignment ? assignmentMap.get(memberAssignment.assignment_id) : null;
-      const slot = serviceSlots.find((item) => item.key === memberSlot.service_slot_id);
-      if (poleId && memberAssignment && slot) {
-        const existing = map[poleId] ?? { selected: true, tasks: "", memberIds: [], requiredBySlot: {}, memberModes: {}, memberSlotIds: {} };
-        const priorSlots = existing.memberSlotIds?.[memberAssignment.member_id] ?? [];
-        map[poleId] = {
-          ...existing,
-          memberIds: [...new Set([...existing.memberIds, memberAssignment.member_id])],
-          memberModes: {
-            ...(existing.memberModes ?? {}),
-            [memberAssignment.member_id]: memberAssignment.assignment_mode === "solicited" ? "solicited" : "direct",
-          },
-          memberSlotIds: {
-            ...(existing.memberSlotIds ?? {}),
-            [memberAssignment.member_id]: [...new Set([...priorSlots, slot.key])],
-          },
-        };
-      }
-    }
-    for (const need of (needRes.data ?? []) as any[]) {
-      const poleId = assignmentMap.get(
-        p.assignments.find((a: any) => a.id === need.assignment_id)?.id ?? "",
-      );
-      const slot = serviceSlots.find((s) => s.key === need.service_slot_id);
-      if (poleId && slot) {
-        const existing = map[poleId] ?? { selected: true, tasks: "", memberIds: [], requiredBySlot: {}, memberModes: {}, memberSlotIds: {} };
-        map[poleId] = {
-          ...existing,
-          requiredBySlot: { ...(existing.requiredBySlot ?? {}), [slot.key]: Number(need.required_count) },
-        };
-      }
-    }
     setDraft({
       id: p.id,
       creation_key: (p as any).creation_key ?? crypto.randomUUID(),
@@ -465,7 +380,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
           end_time: s.end_time,
           actual_start_date: s.service_date,
           actual_end_date: (() => { const d = new Date(`${s.service_date}T12:00:00`); if (s.end_time <= s.start_time) d.setDate(d.getDate() + 1); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); })(),
-          required_count: 1,
           position,
         }));
         const slotIns = await db
@@ -798,7 +712,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                 </p>
                 <div className="space-y-3">
                   {activePoles.map((pole) => {
-                    const value = draft.poles[pole.id] ?? { selected: false, tasks: "", memberIds: [], requiredBySlot: {}, memberModes: {}, memberSlotIds: {} };
+                    const value = draft.poles[pole.id] ?? { selected: false, tasks: "" };
                     return (
                       <div key={pole.id} className="space-y-2 border-b pb-3 last:border-0">
                         <label className="flex items-center gap-2 text-sm font-semibold">
