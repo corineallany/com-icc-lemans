@@ -35,7 +35,7 @@ export function OrganizationDashboard({period}:{period:DashboardPeriod}){
  const selectedPoleIds=effective==="all"?null:effective==="mine"?myPoleIds:effective.startsWith("pole:")?[effective.slice(5)]:myPoleIds;
  const inSelectedScope=(poleId:string|null|undefined)=>selectedPoleIds===null||!!poleId&&selectedPoleIds.includes(poleId);
  const moduleAllows=(module:keyof typeof MODULES)=>access[module]!=="interdit";
- const inScope=(module:keyof typeof MODULES,poleId:string|null|undefined,memberId?:string|null)=>{
+ const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=access[module];if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return true;return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&inSelectedScope(l.pole_id));};\n const inScope=(module:keyof typeof MODULES,poleId:string|null|undefined,memberId?:string|null)=>{
   const scope=access[module];
   if(scope==="interdit")return false;
   if(scope==="moi")return !!member?.id&&memberId===member.id;
@@ -50,12 +50,12 @@ export function OrganizationDashboard({period}:{period:DashboardPeriod}){
  const upcoming=scopedPrograms.filter(p=>(p.start_date??"9999")>=today);
  const assignedMemberIds=new Set(scopedPrograms.flatMap(p=>p.assignments.filter(a=>inScope("programmes",a.pole_id)||access.programmes==="moi"&&a.memberIds.includes(member?.id??"")).flatMap(a=>access.programmes==="moi"?a.memberIds.filter(id=>id===member?.id):a.memberIds)));
  const activeMembers=(members.data?.members??[]).filter((m:any)=>m.status!=="inactive"&&m.status!=="archived");
- const scopedMemberIds=new Set(activeMembers.filter((m:any)=>access.membres==="moi"?m.id===member?.id:access.membres==="tous"||access.membres==="mon_pole"&&(members.data?.links??[]).some((l:any)=>l.member_id===m.id&&myPoleIds.includes(l.pole_id)&&inSelectedScope(l.pole_id))).map((m:any)=>m.id));
- const pendingAvail=(availability.data??[]).filter((x:any)=>x.status==="pending"&&inScope("indisponibilites",(members.data?.links??[]).find((l:any)=>l.member_id===x.member_id)?.pole_id,x.member_id)&&dateInPeriod(x.starts_at,period)).length;
+ const scopedMemberIds=new Set(activeMembers.filter((m:any)=>memberInScope("membres",m.id)).map((m:any)=>m.id));
+ const pendingAvail=(availability.data??[]).filter((x:any)=>x.status==="pending"&&memberInScope("indisponibilites",x.member_id)&&dateInPeriod(x.starts_at,period)).length;
  const evalPending=(evals.data??[]).filter((e:any)=>["submitted","revision_requested"].includes(e.status)&&inScope("evaluations",e.pole_id,e.subject_member_id)&&dateInPeriod(e.created_at,period)).length;
  const lateTasks=(tasks.data??[]).filter((t:any)=>t.status!=="done"&&t.due_date&&t.due_date<today&&inScope("taches",t.pole_id,t.assignee_member_id)).length;
  const validPathIds=new Set((trainingPaths.data??[]).map((p:any)=>p.id));
- const trainingActive=new Set((training.data??[]).filter((x:any)=>x.status!=="completed"&&validPathIds.has(x.path_id)&&inScope("formation",(members.data?.links??[]).find((l:any)=>l.member_id===x.member_id)?.pole_id,x.member_id)).map((x:any)=>x.member_id)).size;
+ const trainingActive=new Set((training.data??[]).filter((x:any)=>x.status!=="completed"&&validPathIds.has(x.path_id)&&memberInScope("formation",x.member_id)).map((x:any)=>x.member_id)).size;
  const matRepair=(materialItems.data??[]).filter((x:any)=>access.materiel==="tous"&&inSelectedScope(x.primary_pole_id)&&["a_reparer","hors_service"].includes(x.state)||access.materiel==="mon_pole"&&myPoleIds.includes(x.primary_pole_id)&&inSelectedScope(x.primary_pole_id)&&["a_reparer","hors_service"].includes(x.state)).length;
  const matOpen=(materialNeeds.data??[]).filter((x:any)=>(access.materiel==="tous"&&inSelectedScope(x.pole_id)||access.materiel==="mon_pole"&&!!x.pole_id&&myPoleIds.includes(x.pole_id)&&inSelectedScope(x.pole_id))&& !["recu","refuse"].includes(x.status)).length;
  const cards=[
