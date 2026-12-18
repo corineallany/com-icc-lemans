@@ -59,93 +59,13 @@ INSERT INTO public.notification_event_settings(event_type,label,title_template,b
 ('sollicitation','Sollicitation','Une réponse est attendue','Bonjour {prenom}, {message}',NULL),
 ('sollicitation_modification','Sollicitation modifiée','Une sollicitation a changé','Bonjour {prenom}, {message}',NULL),
 ('proposition_programme','Proposition de programme','Une proposition te concerne','Bonjour {prenom}, {message}',NULL),
-('autonomous_service_assignment','Affectation à un service autonome','Tu es programmé(e) au service {pole}','Hey {prenom}, tu es programmé(e) au service {pole}. {message}',NULL),
+('affectation_directe','Affectation directe','Tu es programmé(e) · {pole}','Hey {prenom}, tu es programmé(e) au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !',NULL),
+('autonomous_service_assignment','Affectation à un service autonome','Nouvelle affectation à un service autonome','Hey {prenom}, tu as une nouvelle affectation à un service autonome. {message}',NULL),
 ('notification_test','Notification de test','Notification de test','{message}',NULL)
 ON CONFLICT(event_type) DO UPDATE SET label=EXCLUDED.label;
 ALTER TABLE public.notification_preferences ADD COLUMN IF NOT EXISTS reminder_minutes_before integer;
 ALTER TABLE public.notification_preferences DROP CONSTRAINT IF EXISTS notification_preferences_reminder_minutes_before_check;
 ALTER TABLE public.notification_preferences ADD CONSTRAINT notification_preferences_reminder_minutes_before_check CHECK(reminder_minutes_before IS NULL OR reminder_minutes_before BETWEEN 5 AND 10080);
-
-n
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.app_settings s
-    JOIN public.members m ON m.id = s.supervisor_member_id
-    WHERE s.id = 'main'
-      AND m.auth_user_id = (SELECT auth.uid())
-      AND NOT m.deleted
-      AND m.status = 'active'
-  );
-$function$;
-REVOKE ALL ON FUNCTION icc_private.is_notification_manager() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION icc_private.is_notification_manager() TO authenticated;
-GRANT USAGE ON SCHEMA icc_private TO authenticated;
-CREATE TABLE IF NOT EXISTS public.notification_event_settings (
- event_type text PRIMARY KEY, label text NOT NULL, enabled boolean NOT NULL DEFAULT true,
- in_app_enabled boolean NOT NULL DEFAULT true, push_enabled boolean NOT NULL DEFAULT true,
- title_template text NOT NULL DEFAULT '{titre}', body_template text NOT NULL DEFAULT '{message}',
- offset_minutes integer, updated_at timestamptz NOT NULL DEFAULT now(),
- updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
- CONSTRAINT notification_event_settings_offset_check CHECK(offset_minutes IS NULL OR offset_minutes BETWEEN 5 AND 10080)
-);
-ALTER TABLE public.notification_event_settings ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS notification_event_settings_read ON public.notification_event_settings;
-CREATE POLICY notification_event_settings_read ON public.notification_event_settings FOR SELECT TO authenticated USING(true);
-DROP POLICY IF EXISTS notification_event_settings_manage ON public.notification_event_settings;
-CREATE POLICY notification_event_settings_manage ON public.notification_event_settings FOR ALL TO authenticated USING((SELECT icc_private.is_notification_manager())) WITH CHECK((SELECT icc_private.is_notification_manager()));
-GRANT SELECT,INSERT,UPDATE,DELETE ON public.notification_event_settings TO authenticated;
-INSERT INTO public.notification_event_settings(event_type,label,title_template,body_template,offset_minutes) VALUES
-('programme_affectation','Affectation à un programme','Tu es programmé(e) · {pole}','Hey {prenom}, tu es programmé(e) au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !',NULL),
-('programme_retrait','Retrait d’un programme','Modification de ton équipe','Bonjour {prenom}, ton affectation au pôle {pole} pour « {programme} » a été retirée.',NULL),
-('programme_rappel','Rappel de service','Petit rappel pour demain · {pole}','Coucou {prenom}, c’est bientôt ! On t’attend au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !',1440),
-('programme_modification','Programme modifié','Une information sur ton programme','Coucou {prenom}, le programme « {programme} » a été modifié. {message}',NULL),
-('indisponibilite','Indisponibilité personnelle','Indisponibilité mise à jour','Bonjour {prenom}, une information concernant ton indisponibilité : {message}',NULL),
-('conflit_planning','Conflit de planning détecté','Un point à vérifier dans ton planning','Bonjour {prenom}, un conflit de planning a été détecté. {message}',NULL),
-('formation_affectation','Nouveau parcours / formation attribué','Un nouveau parcours t’attend','Bonjour {prenom}, {message}',NULL),
-('formation_session','Session de formation planifiée ou modifiée','Ta formation évolue','Bonjour {prenom}, {message}',NULL),
-('formation_progression','Étape de formation validée / progression','Bravo pour ta progression !','Bonjour {prenom}, {message}',NULL),
-('formation_terminee','Formation ou parcours terminé','Parcours terminé','Bonjour {prenom}, {message}',NULL),
-('evaluation','Évaluation à rédiger, soumise, à réviser ou validée','Évaluation','Bonjour {prenom}, {message}',NULL),
-('objectif_evaluation','Objectif d’évaluation créé, modifié ou arrivé à échéance','Objectif à suivre','Bonjour {prenom}, {message}',NULL),
-('post_service','Post-service à compléter ou finalisé','Retour de service','Bonjour {prenom}, {message}',NULL),
-('debrief_contribution','Contribution post-service demandée / reçue','Ton retour est attendu','Bonjour {prenom}, {message}',NULL),
-('tache','Tâche assignée, modifiée ou arrivée à échéance','Tâche à suivre','Bonjour {prenom}, {message}',NULL),
-('vie_equipe','Nouvel événement Vie d’équipe / modification','Vie d’équipe','Bonjour {prenom}, {message}',NULL),
-('sondage','Nouveau sondage ou sondage modifié','Un sondage t’attend','Bonjour {prenom}, {message}',NULL),
-('anniversaire','Rappel anniversaire d’un membre','Un anniversaire à célébrer','{message}',NULL),
-('materiel','Matériel : demande, incident, prêt ou décision','Information matériel','Bonjour {prenom}, {message}',NULL),
-('finance','Finance : contribution ou opération nécessitant mon action','Information financière','Bonjour {prenom}, {message}',NULL),
-('document','Nouveau document ou ressource me concernant','Nouveau document','Bonjour {prenom}, {message}',NULL),
-('administration','Alerte administrative ou action nécessitant mon attention','Information importante','Bonjour {prenom}, {message}',NULL),
-('besoin_pole_ouvert','Besoin dans un pôle','Un besoin dans ton pôle','Bonjour {prenom}, {message}',NULL),
-('reponse_attendue','Réponse attendue','Une réponse est attendue','Bonjour {prenom}, {message}',NULL),
-('sollicitation','Sollicitation','Une réponse est attendue','Bonjour {prenom}, {message}',NULL),
-('sollicitation_modification','Sollicitation modifiée','Une sollicitation a changé','Bonjour {prenom}, {message}',NULL),
-('proposition_programme','Proposition de programme','Une proposition te concerne','Bonjour {prenom}, {message}',NULL),
-('autonomous_service_assignment','Affectation à un service autonome','Tu es programmé(e) au service {pole}','Hey {prenom}, tu es programmé(e) au service {pole}. {message}',NULL),
-('notification_test','Notification de test','Notification de test','{message}',NULL)
-ON CONFLICT(event_type) DO UPDATE SET label=EXCLUDED.label;
-ALTER TABLE public.notification_preferences ADD COLUMN IF NOT EXISTS reminder_minutes_before integer;
-ALTER TABLE public.notification_preferences DROP CONSTRAINT IF EXISTS notification_preferences_reminder_minutes_before_check;
-ALTER TABLE public.notification_preferences ADD CONSTRAINT notification_preferences_reminder_minutes_before_check CHECK(reminder_minutes_before IS NULL OR reminder_minutes_before BETWEEN 5 AND 10080);
-
-
-
-INSERT INTO public.notification_event_settings(event_type,label,title_template,body_template)
-VALUES
-('affectation_directe','Affectation directe','Tu es programmé(e) · {pole}','Hey {prenom}, tu es programmé(e) au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !'),
-('autonomous_service_assignment','Affectation à un service autonome','Nouvelle affectation à un service autonome','Hey {prenom}, tu as une nouvelle affectation à un service autonome. {message}')
-ON CONFLICT(event_type) DO UPDATE SET label=EXCLUDED.label,title_template=EXCLUDED.title_template,body_template=EXCLUDED.body_template;
-
-INSERT INTO public.notification_event_settings(event_type,label,title_template,body_template)
-VALUES
-('affectation_directe','Affectation directe','Tu es programmé(e) · {pole}','Hey {prenom}, tu es programmé(e) au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !'),
-('autonomous_service_assignment','Affectation à un service autonome','Nouvelle affectation à un service autonome','Hey {prenom}, tu as une nouvelle affectation à un service autonome. {message}')
-ON CONFLICT(event_type) DO UPDATE SET label=EXCLUDED.label,title_template=EXCLUDED.title_template,body_template=EXCLUDED.body_template;
 
 CREATE OR REPLACE FUNCTION icc_private.emit(p_members text[], p_type text, p_title text, p_body text, p_link text, p_entity text, p_id text, p_key text)
  RETURNS void
