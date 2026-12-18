@@ -77,8 +77,6 @@ type Draft = {
   poles: string[];
   checklist: string;
   response_deadline_days: string;
-  staffing: Record<string, number>;
-  assignment_rules: string;
   notification_rules: string[];
 };
 const EMPTY: Draft = {
@@ -93,8 +91,6 @@ const EMPTY: Draft = {
   poles: [],
   checklist: "",
   response_deadline_days: "",
-  staffing: {},
-  assignment_rules: "",
   notification_rules: [],
 };
 const arr = (v: unknown): string[] =>
@@ -322,8 +318,6 @@ function Modeles() {
         .join("\n"),
       response_deadline_days:
         mm.response_deadline_days == null ? "" : String(mm.response_deadline_days),
-      staffing: obj(mm.staffing_requirements),
-      assignment_rules: mm.assignment_rules ?? "",
       notification_rules: arr(mm.notification_rules),
     };
   };
@@ -373,7 +367,6 @@ function Modeles() {
                       {arr(m.poles).map((pid) => (
                         <Badge key={pid} variant="outline">
                           {poleName.get(pid) ?? pid}
-                          {staffing[pid] ? ` · ${staffing[pid]} pers.` : ""}
                         </Badge>
                       ))}
                     </div>
@@ -550,7 +543,6 @@ function Modeles() {
                   {[
                     { k: "response_deadline", l: "Rappel date limite" },
                     { k: "program_reminder", l: "Rappel avant programme" },
-                    { k: "staffing_alert", l: "Alerte sous-effectif" },
                   ].map((x) => {
                     const on = draft.notification_rules.includes(x.k);
                     return (
