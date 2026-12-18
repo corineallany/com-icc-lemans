@@ -69,7 +69,7 @@ function ProgramSheet() {
     const requested = new URLSearchParams(window.location.search).get("tab") ?? "infos";
     return ["infos", "participation", "taches", "equipe", "documents", "post-service", "timeline"].includes(requested) ? requested : "infos";
   });
-  const { member, isStaff } = useCurrentRole();
+  const { member, userId, isStaff } = useCurrentRole();
   const qc = useQueryClient();
   const programs = useQuery(programsQuery),
     poles = useQuery(polesQuery),
