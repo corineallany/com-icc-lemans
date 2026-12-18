@@ -146,14 +146,6 @@ function ServicesAutonomes() {
       })));
       const { error: assignmentError } = await (supabase as any).from("autonomous_service_assignments").insert(assignmentRows);
       if (assignmentError) throw assignmentError;
-      const notifications = selectedPeople.map((uid) => ({
-        user_id: uid, type: "autonomous_service_assignment", title: "Nouveau service planifié",
-        body: "Tu es de service pour " + (models.data ?? []).find((m: any) => m.id === serviceId)?.name + " le " + days.map(prettyDate).join(", ") + ".",
-        link: "/services-autonomes?periodId=" + period.id, read: false, in_app_visible: true,
-        entity_type: "autonomous_service_period", entity_id: period.id,
-      }));
-      const { error: notificationError } = await (supabase as any).from("notifications").insert(notifications);
-      if (notificationError) throw notificationError;
       return period;
     },
     onSuccess: (period: any) => {
@@ -200,14 +192,6 @@ function ServicesAutonomes() {
         }));
         const { error } = await (supabase as any).from("autonomous_service_assignments").insert(rows);
         if (error) throw error;
-        const notifications = add.map((uid) => ({
-          user_id: uid, type: "autonomous_service_assignment", title: "Service planifié ou modifié",
-          body: "Tu es de service pour " + (models.data ?? []).find((m: any) => m.id === activePeriod.model_id)?.name + " le " + prettyDate(detailDate) + ".",
-          link: "/services-autonomes?periodId=" + activePeriod.id, read: false, in_app_visible: true,
-          entity_type: "autonomous_service_period", entity_id: activePeriod.id,
-        }));
-        const { error: notificationError } = await (supabase as any).from("notifications").insert(notifications);
-        if (notificationError) throw notificationError;
       }
     },
     onSuccess: () => {
