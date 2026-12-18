@@ -48,10 +48,13 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
     },
   });
   const memberSlots = useQuery({
-    queryKey: ["program-member-slots", programId],
+    queryKey: ["program-member-slots", programId, (assignmentRows.data ?? []).map((x: any) => x.id).sort().join(",")],
+    enabled: (assignmentRows.data ?? []).length > 0,
     queryFn: async () => {
+      const ids = (assignmentRows.data ?? []).map((x: any) => x.id);
+      if (!ids.length) return [];
       const { data, error } = await (supabase as any).from("program_assignment_member_slots")
-        .select("assignment_member_id,service_slot_id");
+        .select("assignment_member_id,service_slot_id").in("assignment_member_id", ids);
       if (error) throw error;
       return data ?? [];
     },
