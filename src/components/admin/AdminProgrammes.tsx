@@ -596,15 +596,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                   <Input
                     type="date"
                     value={draft.start_date}
-                    onChange={(e) =>                      setDraft({
-                        ...draft,
-                        start_date: e.target.value,
-                        response_deadline:
-                          draft.response_deadline && draft.response_deadline > e.target.value
-                            ? e.target.value
-                            : draft.response_deadline,
-                      })
-                    }
+                    onChange={(e) => setDraft({ ...draft, start_date: e.target.value })}
                   />
                 </Field>
                 <Field label="Heure début">
