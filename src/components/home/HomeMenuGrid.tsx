@@ -5,24 +5,23 @@ type Item={key:string;icon:string;title:string;desc:string;to:string;tone?:"defa
 
 const ITEMS:Item[]=[
  {key:"planning",icon:"📅",title:"Planning",desc:"Calendrier général et liste chronologique.",to:"/planning"},
- {key:"programmes",icon:"☑️",title:"Programmes",desc:"Statuts, dates, pôles et personnes mobilisées.",to:"/programmes"},
+ {key:"programmes",icon:"☑️",title:"Programmes",desc:"Calendrier et fiches détaillées des événements.",to:"/programmes"},
  {key:"services_autonomes",icon:"🔄",title:"Service autonome",desc:"Modèles, périodes personnalisées et positionnements indépendants des programmes.",to:"/services-autonomes"},
  {key:"trombinoscope",icon:"👥",title:"Trombinoscope",desc:"Membres, rôles, pôles et intégration.",to:"/trombinoscope"},
  {key:"formations",icon:"🎓",title:"Formations",desc:"Parcours par pôle, progression et validations.",to:"/formations"},
- {key:"sollicitations",icon:"🤝",title:"Demandes ponctuelles",desc:"Renfort, ajout ou remplacement ponctuel.",to:"/sollicitations"},
  {key:"poles",icon:"🗂️",title:"Pôles",desc:"Référents et organisation des pôles.",to:"/poles"},
  {key:"materiel_com",icon:"📦",title:"Matériel COM",desc:"Inventaire, état du parc, besoins, devis, acquisitions et suivi.",to:"/materiel-com"},
  {key:"pilotage",icon:"📊",title:"Pilotage",desc:"Suivi, priorités et indicateurs.",to:"/pilotage"},
  {key:"disponibilites",icon:"🕒",title:"Disponibilités",desc:"Indisponibilités, affectations, réponses et conflits.",to:"/disponibilites"},
  {key:"taches",icon:"📋",title:"Tâches",desc:"Étapes, priorités et préparation des programmes.",to:"/taches"},
- {key:"modeles",icon:"🧩",title:"Modèles de programme",desc:"Modèles réutilisables avec pôles et checklist.",to:"/modeles"},
+ {key:"modeles",icon:"🧩",title:"Modèles de programme",desc:"Modèles réutilisables avec les services à prévoir.",to:"/modeles"},
  {key:"post_service",icon:"📝",title:"Post-service",desc:"Compte rendu après chaque programme réalisé.",to:"/post-service"},
  {key:"evaluations",icon:"⭐",title:"Évaluations",desc:"Évaluations opérationnelles, référents et leadership.",to:"/evaluations"},
  {key:"recherche",icon:"🔎",title:"Recherche",desc:"Recherche universelle dans toutes les données.",to:"/recherche"},
  {key:"historique",icon:"🕰️",title:"Historique",desc:"Journal des actions et traçabilité.",to:"/historique"},
  {key:"archives",icon:"🗄️",title:"Archives & corbeille",desc:"Éléments archivés, restauration et suppression.",to:"/archives"},
  {key:"exports",icon:"📤",title:"Exports",desc:"Exports Excel des membres, programmes et sollicitations.",to:"/exports"},
- {key:"nouveau_programme",icon:"＋",title:"Administration / Nouveau programme",desc:"Créer et affecter un nouveau programme.",to:"/administration",tone:"violet"},
+ {key:"nouveau_programme",icon:"＋",title:"Administration / Nouveau programme",desc:"Créer un programme et choisir les services concernés.",to:"/administration",tone:"violet"},
  {key:"parametres",icon:"⚙️",title:"Paramètres",desc:"Structure, droits et configuration.",to:"/parametres",tone:"dark"},
 ];
 
