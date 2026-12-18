@@ -1,7 +1,7 @@
 import { programError } from "@/lib/program-errors";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, CalendarClock, CalendarDays, History } from "lucide-react";
+import { Archive, CalendarClock, CalendarDays, History, Trash2, Ban } from "lucide-react";
 import { toast } from "sonner";
 import { Field, newId } from "@/components/admin/form-kit";
 import { useCurrentRole } from "@/hooks/useAuth";
@@ -43,18 +43,6 @@ import {
   type ServiceSlotDraft,
 } from "@/components/admin/ProgramServiceSlotsEditor";
 
-const STATUSES = [
-  ["unconfirmed", "Non confirmé"],
-  ["confirmed", "Confirmé"],
-  ["postponed", "Reporté"],
-  ["cancelled", "Annulé"],
-];
-const IMPORTANCES = [
-  ["critical", "Critique"],
-  ["important", "Importante"],
-  ["normal", "Normale"],
-  ["low", "Faible"],
-];
 const RECURRENCES = [
   ["ponctuel", "Ponctuel"],
   ["hebdo", "Hebdomadaire"],
@@ -125,6 +113,12 @@ const todayIso = () => {
 };
 const formatProgramDate = (value?: string | null) =>
   value ? new Date(`${value}T12:00:00`).toLocaleDateString("fr-FR") : "";
+const shiftDate = (value: string | null | undefined, days: number) => {
+  if (!value) return value ?? null;
+  const d = new Date(`${value}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 const dateRange = (start: string, end: string) => {
   const out: string[] = [];
   if (!start) return out;
@@ -145,6 +139,8 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
   const [draft, setDraft] = useState<Draft | null>(null);
   const [programPeriod, setProgramPeriod] = useState<"past" | "today" | "upcoming">("today");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [postponeProgram, setPostponeProgram] = useState<ProgramWithDetails | null>(null);
+  const [postponeDate, setPostponeDate] = useState("");
   useEffect(() => {
     if (openNewOnMount) {
       setDraft(emptyDraft());
@@ -422,6 +418,66 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         `Enregistrement interrompu : ${programError(e)}`,
       ),
   });
+  const postpone = useMutation({
+    mutationFn: async () => {
+      if (!postponeProgram || !postponeDate) throw new Error("Choisis la nouvelle date du programme.");
+      const oldDate = postponeProgram.start_date;
+      if (!oldDate) throw new Error("Le programme n’a pas de date de départ.");
+      const oldStart = new Date(`${oldDate}T12:00:00`);
+      const newStart = new Date(`${postponeDate}T12:00:00`);
+      const days = Math.round((newStart.getTime() - oldStart.getTime()) / 86400000);
+      if (!days) throw new Error("Choisis une date différente.");
+      const db = supabase as any;
+      const nextEnd = shiftDate(postponeProgram.end_date || oldDate, days);
+      const { error } = await db.from("programs").update({
+        start_date: postponeDate,
+        end_date: nextEnd,
+        status: "postponed",
+      }).eq("id", postponeProgram.id);
+      if (error) throw error;
+      const daysRes = await db.from("program_days").select("id,service_date").eq("program_id", postponeProgram.id);
+      if (daysRes.error) throw daysRes.error;
+      for (const day of daysRes.data ?? []) {
+        const { error: dayError } = await db.from("program_days").update({ service_date: shiftDate(day.service_date, days) }).eq("id", day.id);
+        if (dayError) throw dayError;
+      }
+      const slotsRes = await db.from("program_service_slots").select("id,actual_start_date,actual_end_date").eq("program_id", postponeProgram.id);
+      if (slotsRes.error) throw slotsRes.error;
+      for (const slot of slotsRes.data ?? []) {
+        const { error: slotError } = await db.from("program_service_slots").update({
+          actual_start_date: shiftDate(slot.actual_start_date, days),
+          actual_end_date: shiftDate(slot.actual_end_date, days),
+        }).eq("id", slot.id);
+        if (slotError) throw slotError;
+      }
+      await logAction({ action: "programme reporte", entity: "program", entityId: postponeProgram.id, detail: `${oldDate} → ${postponeDate}`, actorName: actor?.full_name });
+    },
+    onSuccess: () => {
+      toast.success("Programme reporté. Les créneaux et les affectations sont conservés.");
+      setPostponeProgram(null);
+      setPostponeDate("");
+      qc.invalidateQueries({ queryKey: ["programs"] });
+    },
+    onError: (e: Error) => toast.error(programError(e)),
+  });
+  const cancelProgram = useMutation({
+    mutationFn: async (p: ProgramWithDetails) => {
+      const { error } = await (supabase as any).from("programs").update({ status: "cancelled" }).eq("id", p.id);
+      if (error) throw error;
+      await logAction({ action: "programme_annule", entity: "program", entityId: p.id, detail: p.title, actorName: actor?.full_name });
+    },
+    onSuccess: () => { toast.success("Programme annulé. Sa fiche et son historique sont conservés."); qc.invalidateQueries({ queryKey: ["programs"] }); },
+    onError: (e: Error) => toast.error(programError(e)),
+  });
+  const deleteProgram = useMutation({
+    mutationFn: async (p: ProgramWithDetails) => {
+      const { error } = await (supabase as any).from("programs").update({ deleted: true, archived: false }).eq("id", p.id);
+      if (error) throw error;
+      await logAction({ action: "programme_supprime_corbeille", entity: "program", entityId: p.id, detail: p.title, actorName: actor?.full_name });
+    },
+    onSuccess: () => { toast.success("Programme déplacé dans la corbeille. L’historique est conservé."); qc.invalidateQueries({ queryKey: ["programs"] }); qc.invalidateQueries({ queryKey: ["archives-programs"] }); },
+    onError: (e: Error) => toast.error(programError(e)),
+  });
   const archive = useMutation({
     mutationFn: async (p: ProgramWithDetails) => {
       const { error } = await supabase
@@ -514,26 +570,19 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => edit(p)}>
-                  Modifier
+                <Button size="sm" variant="outline" onClick={() => edit(p)}>Modifier</Button>
+                <Button size="sm" variant="outline" onClick={() => { setPostponeProgram(p); setPostponeDate(p.start_date ?? ""); }}>
+                  Reporter
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1"
-                  disabled={archive.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Archiver « ${p.title} » ? Le programme quittera la liste active mais restera entièrement restaurable.`,
-                      )
-                    )
-                      archive.mutate(p);
-                  }}
-                >
-                  <Archive className="size-4" />
-                  Archiver
-                </Button>
+                {p.status !== "cancelled" ? <Button size="sm" variant="outline" disabled={cancelProgram.isPending} onClick={() => {
+                  if (window.confirm(`Annuler « ${p.title} » ? La fiche restera consultable.`)) cancelProgram.mutate(p);
+                }}><Ban className="mr-1 size-4" />Annuler</Button> : null}
+                <Button size="sm" variant="outline" className="gap-1" disabled={archive.isPending} onClick={() => {
+                  if (window.confirm(`Archiver « ${p.title} » ? Le programme restera restaurable dans Archives.`)) archive.mutate(p);
+                }}><Archive className="size-4" />Archiver</Button>
+                <Button size="sm" variant="ghost" className="text-destructive" disabled={deleteProgram.isPending} onClick={() => {
+                  if (window.confirm(`Mettre « ${p.title} » à la corbeille ? Sa fiche et son historique seront conservés et restaurables.`)) deleteProgram.mutate(p);
+                }}><Trash2 className="mr-1 size-4" />Supprimer</Button>
               </div>
             </div>
           )) : (
@@ -547,6 +596,19 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
           )}
         </div>
       </div>
+      <Dialog open={!!postponeProgram} onOpenChange={(open) => { if (!open && !postpone.isPending) { setPostponeProgram(null); setPostponeDate(""); } }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Reporter le programme</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">La nouvelle date décale aussi les jours et les créneaux du programme. Les personnes affectées et leurs créneaux restent associés.</p>
+          <Field label="Nouvelle date">
+            <Input type="date" value={postponeDate} onChange={(e) => setPostponeDate(e.target.value)} />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setPostponeProgram(null)}>Annuler</Button>
+            <Button type="button" disabled={!postponeDate || postpone.isPending} onClick={() => postpone.mutate()}>{postpone.isPending ? "Report…" : "Confirmer le report"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={!!draft}
         onOpenChange={(o) => {
@@ -568,13 +630,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                   onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                 />
               </Field>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Choice
-                  label="Statut"
-                  value={draft.status}
-                  set={(v) => setDraft({ ...draft, status: v })}
-                  items={STATUSES}
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Choice
                   label="Type"
                   value={draft.program_type}
@@ -586,12 +642,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                   value={draft.format}
                   set={(v) => setDraft({ ...draft, format: v })}
                   items={PROGRAM_EDITOR_FORMAT_OPTIONS}
-                />
-                <Choice
-                  label="Importance"
-                  value={draft.importance}
-                  set={(v) => setDraft({ ...draft, importance: v })}
-                  items={IMPORTANCES}
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
