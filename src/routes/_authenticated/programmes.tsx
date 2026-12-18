@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { AppShell, EmptyState } from "@/components/AppShell";
-import { formatDate, programsQuery, STATUS_LABEL } from "@/lib/icc";
+import { formatDate, programsQuery } from "@/lib/icc";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ function Programmes() {
     {rows.length ? <div className="divide-y rounded-xl border bg-card">
       {rows.map((p: any) => <Link key={p.id} to="/programme/$id" params={{ id: p.id }} className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-muted/40">
         <span className="min-w-0"><b className="block truncate text-icc-violet">{p.title}</b><span className="mt-1 block text-xs text-muted-foreground">{p.start_date ? formatDate(p.start_date) : "Date à définir"}{p.start_time ? " · " + p.start_time.slice(0,5) : ""}{p.location ? " · " + p.location : ""}</span></span>
-        <span className="flex shrink-0 items-center gap-2"><Badge variant={p.archived ? "outline" : "secondary"}>{p.archived ? "Archivé" : STATUS_LABEL[p.status] ?? p.status}</Badge><span aria-hidden="true" className="text-muted-foreground">›</span></span>
+        <span className="shrink-0 text-muted-foreground" aria-hidden="true">›</span>
       </Link>)}
     </div> : <EmptyState title="Aucun programme" description="Aucun programme ne correspond à cette recherche." />}
   </AppShell>;
