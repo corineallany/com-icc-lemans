@@ -42,10 +42,10 @@ function Home(){
     <HeaderSafeBlock><IccHeader/></HeaderSafeBlock>
     <main className="mx-auto max-w-7xl px-4 py-6">
       <HomeHero/>
-      <HomeMenuGrid/>
       <HomeDashboard period={period}/>
       <OrganizationDashboard period={period}/>
       <TeamLifePanel/>
+      <HomeMenuGrid/>
     </main>
   </div>
 }
