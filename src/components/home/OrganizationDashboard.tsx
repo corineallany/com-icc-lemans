@@ -30,14 +30,15 @@ export function OrganizationDashboard({period}:{period:DashboardPeriod}){
  const myPoleIds=(members.data?.links??[]).filter((l:any)=>l.member_id===member?.id).map((l:any)=>l.pole_id);
  const [view,setView]=useState<string>("auto");
  if(scopes.isLoading||!access||access.pilotage==="interdit"||access.pilotage==="moi")return null;
- const canSelectAll=isTechAdmin||Object.values(access).some(v=>v==="tous");
+ const canSelectAll=access.pilotage==="tous"&&(isTechAdmin||Object.values(access).some(v=>v==="tous"));
  const effective=view==="auto"?(canSelectAll?"all":myPoleIds.length>1?"mine":myPoleIds[0]?"pole:"+myPoleIds[0]:"mine"):view;
  const selectedPoleIds=effective==="all"?null:effective==="mine"?myPoleIds:effective.startsWith("pole:")?[effective.slice(5)]:myPoleIds;
  const inSelectedScope=(poleId:string|null|undefined)=>selectedPoleIds===null||!!poleId&&selectedPoleIds.includes(poleId);
- const moduleAllows=(module:keyof typeof MODULES)=>access[module]!=="interdit";
- const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=access[module];if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return selectedPoleIds===null||(members.data?.links??[]).some((l:any)=>l.member_id===memberId&&inSelectedScope(l.pole_id));return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&inSelectedScope(l.pole_id));};
+ const moduleScope=(module:keyof typeof MODULES):AccessScope=>{const rank:Record<AccessScope,number>={interdit:0,moi:1,mon_pole:2,tous:3};return rank[access.pilotage]<rank[access[module]]?access.pilotage:access[module]};
+ const moduleAllows=(module:keyof typeof MODULES)=>moduleScope(module)!=="interdit";
+ const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=moduleScope(module);if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return selectedPoleIds===null||(members.data?.links??[]).some((l:any)=>l.member_id===memberId&&inSelectedScope(l.pole_id));return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&inSelectedScope(l.pole_id));};
  const inScope=(module:keyof typeof MODULES,poleId:string|null|undefined,memberId?:string|null)=>{
-  const scope=access[module];
+  const scope=moduleScope(module);
   if(scope==="interdit")return false;
   if(scope==="moi")return !!member?.id&&memberId===member.id;
   if(scope==="mon_pole")return !!poleId&&myPoleIds.includes(poleId)&&inSelectedScope(poleId);
@@ -46,10 +47,10 @@ export function OrganizationDashboard({period}:{period:DashboardPeriod}){
  const scopeLabel=effective==="all"?"Toute la COM":effective==="mine"?"Mes pôles":poles.data?.find((p:any)=>p.id===effective.slice(5))?.name??"Mon périmètre";
  const today=new Date().toISOString().slice(0,10);
  const scopedPrograms=(programs.data??[]).filter(p=>!p.archived&&p.status!=="cancelled"&&rangesOverlap(p.start_date,p.end_date,period)&&(
-  access.programmes==="moi"?p.assignments.some(a=>a.memberIds.includes(member?.id??"")):p.assignments.some(a=>inScope("programmes",a.pole_id))
+  p.assignments.some(a=>inScope("programmes",a.pole_id,a.memberIds.includes(member?.id??"")?member?.id:null))
  ));
  const upcoming=scopedPrograms.filter(p=>(p.start_date??"9999")>=today);
- const assignedMemberIds=new Set(scopedPrograms.flatMap(p=>p.assignments.filter(a=>inScope("programmes",a.pole_id)||access.programmes==="moi"&&a.memberIds.includes(member?.id??"")).flatMap(a=>access.programmes==="moi"?a.memberIds.filter(id=>id===member?.id):a.memberIds)));
+ const assignedMemberIds=new Set(scopedPrograms.flatMap(p=>p.assignments.filter(a=>inScope("programmes",a.pole_id,a.memberIds.includes(member?.id??"")?member?.id:null)).flatMap(a=>access.programmes==="moi"?a.memberIds.filter(id=>id===member?.id):a.memberIds)));
  const activeMembers=(members.data?.members??[]).filter((m:any)=>m.status!=="inactive"&&m.status!=="archived");
  const scopedMemberIds=new Set(activeMembers.filter((m:any)=>memberInScope("membres",m.id)).map((m:any)=>m.id));
  const pendingAvail=(availability.data??[]).filter((x:any)=>x.status==="pending"&&memberInScope("indisponibilites",x.member_id)&&dateInPeriod(x.starts_at,period)).length;
