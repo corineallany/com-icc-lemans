@@ -410,7 +410,6 @@ function ProgramSheet() {
             tasks={programTasks}
             documents={documents.data ?? []}
             notes={notes.data ?? []}
-            responses={[]}
             memberName={memberName}
             poleName={poleName}
           />
