@@ -103,15 +103,19 @@ export function detectConflicts(
   for (const p of active) {
     const assigned = memberIdsOf(p);
 
-    // 3. Absences planifiées couvrant la date du programme.
+    // 3. Indisponibilités qui chevauchent réellement le créneau du programme.
     if (p.start_date) {
-      const day = new Date(`${p.start_date}T12:00:00`).getTime();
+      const start = new Date(`${p.start_date}T${p.start_time ?? "00:00"}:00`).getTime();
+      const endTime = p.end_time && p.end_time > (p.start_time ?? "00:00")
+        ? p.end_time
+        : p.start_time ? `${String(Number(p.start_time.slice(0, 2)) + 2).padStart(2, "0")}:${p.start_time.slice(3, 5)}` : "23:59";
+      const end = new Date(`${p.start_date}T${endTime}:00`).getTime();
       for (const a of availability) {
         if (!assigned.includes(a.member_id)) continue;
-        if (a.status === "refused") continue; // une indisponibilité refusée ne bloque pas
+        if (a.status === "refused") continue;
         const from = new Date(a.starts_at).getTime();
         const to = new Date(a.ends_at).getTime();
-        if (day < from || day > to) continue;
+        if (start >= to || from >= end) continue;
         out.push({
           id: `absence-${p.id}-${a.id}`,
           kind: "absence",
@@ -119,7 +123,7 @@ export function detectConflicts(
           programId: p.id,
           programTitle: p.title,
           date: p.start_date,
-          message: `${nameOf.get(a.member_id) ?? a.member_id} est absent(e) sur cette période${
+          message: `${nameOf.get(a.member_id) ?? a.member_id} est indisponible sur ce créneau${
             a.note ? ` (${a.note})` : ""
           }.`,
         });
