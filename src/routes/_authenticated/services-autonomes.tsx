@@ -55,7 +55,7 @@ function ServicesAutonomes() {
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("members").select("id,auth_user_id,full_name,status,deleted").order("full_name");
       if (error) throw error;
-      return (data ?? []).filter((m: any) => !m.deleted && !!m.auth_user_id && m.status === "active");
+      return (data ?? []).filter((m: any) => !m.deleted && !!m.auth_user_id);
     },
   });
   const memberPoles = useQuery({
@@ -251,7 +251,7 @@ function ServicesAutonomes() {
             <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">{["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((d) => <div key={d} className="py-2">{d}</div>)}</div>
             <div className="grid grid-cols-7 gap-1">{calendarDays.map((day: any, i: number) => day ? <button key={day} onClick={() => setSelectedDates((old) => old.includes(day) ? old.filter((x) => x !== day) : [...old, day])} className={"min-h-11 rounded-lg border text-sm " + (selectedDates.includes(day) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>{Number(day.slice(-2))}</button> : <div key={"blank" + i}/>)}</div>
           </div>
-          <div><Label>Personnes de service</Label><div className="mt-2 max-h-64 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}</label>)}{allowedMembers.length === 0 && <p className="text-sm text-muted-foreground">Aucun membre actif associé à ce service.</p>}</div></div>
+          <div><Label>Personnes de service</Label><div className="mt-2 max-h-64 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} disabled={m.status !== "active" && !selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}{m.status !== "active" ? " · Inactif" : ""}</label>)}{allowedMembers.length === 0 && <p className="text-sm text-muted-foreground">Aucun membre actif associé à ce service.</p>}</div></div>
           <Button disabled={createPlanning.isPending || !selectedDates.length || !selectedPeople.length} onClick={() => createPlanning.mutate()}>{createPlanning.isPending ? "Enregistrement…" : "Enregistrer le planning"}</Button>
         </>}
       </CardContent></Card>
