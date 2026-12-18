@@ -402,7 +402,7 @@ function ServicesAutonomes() {
     {view === "month" && <div className="space-y-4">
       <Button variant="ghost" onClick={() => setView("home")}>← Tous les mois</Button>
       <Card><CardHeader><CardTitle className="capitalize">{monthLabel(selectedMonth)}</CardTitle><p className="text-sm text-muted-foreground">Choisis le service à consulter.</p></CardHeader><CardContent className="space-y-2">
-        {(periodsByMonth.find(([key]) => key === selectedMonth)?.[1] ?? []).map((p: any) => <button key={p.id} onClick={() => { setActivePeriodId(p.id); setServiceId(p.model_id); setMonth(selectedMonth); setView("calendar"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
+        {(periodsByMonth.find(([key]) => key === selectedMonth)?.[1] ?? []).map((p: any) => <button key={p.id} onClick={() => { setActivePeriodId(p.id); setServiceId(p.model_id); setMonth(selectedMonth); const isGraphisme = (models.data ?? []).some((m: any) => m.id === p.model_id && m.name.toLowerCase() === "graphisme"); if (isGraphisme) { setGraphismeMonth(selectedMonth); setView("graphisme"); } else setView("calendar"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
           <b>{(models.data ?? []).find((m: any) => m.id === p.model_id)?.name ?? "Service"}</b><span className="text-sm text-primary">Ouvrir →</span>
         </button>)}
       </CardContent></Card>
@@ -424,7 +424,7 @@ function ServicesAutonomes() {
       <Button variant="ghost" onClick={() => setView("home")}>← Retour</Button>
       <Card><CardHeader><CardTitle>Créer un planning</CardTitle></CardHeader><CardContent className="space-y-4">
         <div><Label>Mois</Label><Input type="month" value={month} onChange={(e) => { setMonth(e.target.value); setSelectedDates([]); }}/></div>
-        <div><Label>Service concerné</Label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={serviceId} onChange={(e) => { setServiceId(e.target.value); setSelectedDates([]); }}><option value="">Choisir un service…</option>{(models.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+        <div><Label>Service concerné</Label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={serviceId} onChange={(e) => { setServiceId(e.target.value); setSelectedDates([]); }}><option value="">Choisir un service…</option>{(models.data ?? []).filter((m: any) => m.name.toLowerCase() !== "graphisme").map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
         {existingPeriod ? <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><b>Un planning existe déjà pour ce service et ce mois.</b><p className="mt-1">Tu peux l'ouvrir pour le consulter ou le modifier.</p><Button className="mt-3" onClick={() => { setActivePeriodId(existingPeriod.id); setView("calendar"); }}>Ouvrir le planning existant</Button></div> : serviceId && <>
           <div><div className="mb-2 flex items-center justify-between"><Label>Dates de service</Label><span className="text-xs text-muted-foreground">{selectedDates.length} date(s) sélectionnée(s)</span></div>
             <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">{["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((d) => <div key={d} className="py-2">{d}</div>)}</div>
