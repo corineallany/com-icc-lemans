@@ -12,7 +12,7 @@ const ITEMS:Item[]=[
  {key:"poles",icon:"🗂️",title:"Pôles",desc:"Référents et organisation des pôles.",to:"/poles"},
  {key:"materiel_com",icon:"📦",title:"Matériel COM",desc:"Inventaire, état du parc, besoins, devis, acquisitions et suivi.",to:"/materiel-com"},
  {key:"pilotage",icon:"📊",title:"Pilotage",desc:"Suivi, priorités et indicateurs.",to:"/pilotage"},
- {key:"disponibilites",icon:"🕒",title:"Disponibilités",desc:"Indisponibilités, affectations, réponses et conflits.",to:"/disponibilites"},
+ {key:"disponibilites",icon:"🕒",title:"Disponibilités",desc:"Déclarer ses indisponibilités personnelles.",to:"/disponibilites"},
  {key:"taches",icon:"📋",title:"Tâches",desc:"Étapes, priorités et préparation des programmes.",to:"/taches"},
  {key:"modeles",icon:"🧩",title:"Modèles de programme",desc:"Modèles réutilisables avec les services à prévoir.",to:"/modeles"},
  {key:"post_service",icon:"📝",title:"Post-service",desc:"Compte rendu après chaque programme réalisé.",to:"/post-service"},
