@@ -57,6 +57,13 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
         p_assignment_id: assignmentId, p_member_id: memberId, p_source: "direct",
       });
       if (error) throw error;
+      await logAction({
+        action: "membre_affecte_service",
+        entity: "program",
+        entityId: programId,
+        detail: (poleById.get(assignment.pole_id) ?? "Service") + " · " + (nameById.get(memberId) ?? "Membre"),
+        actorName: member?.full_name,
+      });
     },
     onSuccess: refresh,
     onError: (e: any) => toast.error(e.message || "Affectation impossible."),
@@ -64,10 +71,19 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
   const remove = useMutation({
     mutationFn: async (id: string) => {
       if (!isStaff) throw new Error("Action réservée à la direction.");
+      const row = (assignmentRows.data ?? []).find((item: any) => item.id === id);
+      const assignment = assignments.find((item) => item.id === row?.assignment_id);
       const { error } = await (supabase as any).rpc("remove_direct_program_assignment", {
         p_assignment_member_id: id, p_reason: null,
       });
       if (error) throw error;
+      await logAction({
+        action: "membre_retire_service",
+        entity: "program",
+        entityId: programId,
+        detail: (poleById.get(assignment?.pole_id ?? "") ?? "Service") + " · " + (nameById.get(row?.member_id) ?? "Membre"),
+        actorName: member?.full_name,
+      });
     },
     onSuccess: async () => { await refresh(); toast.success("Personne retirée. La trace est conservée dans la timeline."); },
     onError: (e: any) => toast.error(e.message || "Retrait impossible."),
