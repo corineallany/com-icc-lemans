@@ -64,7 +64,7 @@ const RECURRENCES = [
   ["trimestriel", "Trimestriel"],
   ["annuel", "Annuel"],
 ];
-type PoleDraft = { selected: boolean; tasks: string; memberIds: string[]; requiredBySlot: Record<string, number | "">; memberModes: Record<string, "direct" | "solicited">; memberSlotIds: Record<string, string[]> };
+type PoleDraft = { selected: boolean; tasks: string };
 type Draft = {
   id: string | null;
   creation_key: string;
