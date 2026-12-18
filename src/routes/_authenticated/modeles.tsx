@@ -45,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/modeles")({
       { title: "Modèles de programme — COM ICC Le Mans" },
       {
         name: "description",
-        content: "Modèles réutilisables : besoins humains, échéances, pôles et tâches enrichies.",
+        content: "Modèles réutilisables : services à prévoir et tâches enrichies.",
       },
     ],
   }),
@@ -76,7 +76,6 @@ type Draft = {
   tasks: string;
   poles: string[];
   checklist: string;
-  response_deadline_days: string;
   notification_rules: string[];
 };
 const EMPTY: Draft = {
@@ -90,7 +89,6 @@ const EMPTY: Draft = {
   tasks: "",
   poles: [],
   checklist: "",
-  response_deadline_days: "",
   notification_rules: [],
 };
 const arr = (v: unknown): string[] =>
@@ -171,8 +169,6 @@ function Modeles() {
         poles: v.poles,
         checklist,
         task_templates: rich,
-        response_deadline_days:
-          v.response_deadline_days === "" ? null : Math.max(0, Number(v.response_deadline_days)),
         notification_rules: v.notification_rules,
       };
       const table: any = supabase.from("program_models");
@@ -316,8 +312,6 @@ function Modeles() {
             .join(" | "),
         )
         .join("\n"),
-      response_deadline_days:
-        mm.response_deadline_days == null ? "" : String(mm.response_deadline_days),
       notification_rules: arr(mm.notification_rules),
     };
   };
@@ -371,9 +365,6 @@ function Modeles() {
                       ))}
                     </div>
                   </div>
-                  {mm.response_deadline_days != null ? (
-                    <p className="text-xs"><b>Réponse :</b> J-{mm.response_deadline_days}</p>
-                  ) : null}
 {arr(m.checklist).length ? (
                     <div>
                       <p className="mb-1 text-xs font-semibold">Tâches générées</p>
@@ -443,9 +434,7 @@ function Modeles() {
                 <Field label="Nom du modèle">
                   <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                 </Field>
-                <Field label="Réponse attendue (jours avant)">
-                  <Input type="number" min="0" placeholder="Ex. 3" value={draft.response_deadline_days} onChange={(e) => setDraft({ ...draft, response_deadline_days: e.target.value })} />
-                </Field>
+
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Récurrence">
