@@ -572,9 +572,6 @@ function ProgramSheet() {
             </Card>
           ) : null}
 
-              </CardContent>
-            </Card>
-          ) : null}
           {conflicts.length ? (
             <Card>
               <CardHeader>
