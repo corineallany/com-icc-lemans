@@ -758,7 +758,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
               {(draft.program_type === "Corporate" ||
                 draft.program_type === "Autre église-Invitation") && (
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <Field label="Personnes invitées / déplacement">
+                  <Field label="Invités extérieurs / contacts">
                     <Input
                       value={draft.invite_members}
                       onChange={(e) => setDraft({ ...draft, invite_members: e.target.value })}
