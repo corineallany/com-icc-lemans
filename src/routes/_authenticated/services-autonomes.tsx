@@ -304,12 +304,13 @@ function ServicesAutonomes() {
     onSuccess: () => {
       toast.success("Fiche de service enregistrée.");
       invalidate();
-      setView("calendar");
+      setView(serviceName === "Graphisme" ? "graphisme" : "calendar");
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   const openDay = (day: string) => {
+    setSelectedSlotId("");
     setDetailDate(day);
     const slot = (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === day);
     setTaskNote(slot?.notes ?? "");
