@@ -147,6 +147,42 @@ function ProgramSheet() {
       return data ?? [];
     },
   });
+
+  // Lecture contextuelle des services autonomes : aucune donnée n'est copiée
+  // dans le programme, on affiche simplement les affectations déjà enregistrées.
+  const autonomousTeam = useQuery({
+    queryKey: ["program-autonomous-team", id, program?.start_date, program?.end_date],
+    enabled: !!program?.start_date,
+    queryFn: async () => {
+      const db = supabase as any;
+      const [periodsRes, modelsRes, membersRes] = await Promise.all([
+        db.from("autonomous_service_periods").select("id,title,model_id,starts_on,ends_on").neq("status", "archived"),
+        db.from("autonomous_service_models").select("id,name"),
+        db.from("members").select("id,auth_user_id,full_name"),
+      ]);
+      if (periodsRes.error || modelsRes.error || membersRes.error) throw periodsRes.error || modelsRes.error || membersRes.error;
+      const periods = periodsRes.data ?? [];
+      const periodIds = periods.map((p: any) => p.id);
+      if (!periodIds.length) return [];
+      const [slotsRes, assignmentsRes] = await Promise.all([
+        db.from("autonomous_service_slots").select("id,period_id,starts_at,ends_at,notes").in("period_id", periodIds).order("starts_at"),
+        db.from("autonomous_service_assignments").select("id,period_id,slot_id,user_id,status").in("period_id", periodIds).eq("status", "confirmed"),
+      ]);
+      if (slotsRes.error || assignmentsRes.error) throw slotsRes.error || assignmentsRes.error;
+      const start = program!.start_date;
+      const end = program!.end_date ?? start;
+      const models = new Map((modelsRes.data ?? []).map((m: any) => [m.id, m.name]));
+      const names = new Map((membersRes.data ?? []).map((m: any) => [m.auth_user_id, m.full_name]));
+      return (slotsRes.data ?? []).filter((slot: any) => {
+        const date = String(slot.starts_at).slice(0, 10);
+        return date >= start && date <= end;
+      }).map((slot: any) => ({
+        ...slot,
+        serviceName: models.get(periods.find((p: any) => p.id === slot.period_id)?.model_id) ?? "Service autonome",
+        people: (assignmentsRes.data ?? []).filter((a: any) => a.slot_id === slot.id).map((a: any) => names.get(a.user_id) ?? "Équipier"),
+      }));
+    },
+  });
   const assignmentMemberSlots = useQuery({
     queryKey: ["program-assignment-member-slots-sheet", id, (participationModes.data ?? []).map((x: any) => x.id).sort().join(",")],
     enabled: (participationModes.data ?? []).length > 0,
@@ -710,6 +746,22 @@ function ProgramSheet() {
               }) : <EmptyState title="Aucune affectation confirmée" />}
             </CardContent>
           </Card>
+          {(autonomousTeam.data ?? []).length ? (
+            <section className="space-y-3">
+              <h3 className="font-semibold text-icc-violet">Services autonomes prévus ces jours-là</h3>
+              <p className="text-xs text-muted-foreground">Affichage contextuel uniquement : ces plannings restent gérés dans Services autonomes.</p>
+              {(autonomousTeam.data ?? []).map((slot: any) => (
+                <div key={slot.id} className="space-y-1 border-b pb-3 last:border-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <b className="text-sm">{slot.serviceName}</b>
+                    <span className="text-xs text-muted-foreground">{formatDate(String(slot.starts_at).slice(0, 10))} · {String(slot.starts_at).slice(11, 16)}</span>
+                  </div>
+                  <p className="text-sm">{slot.people.length ? slot.people.join(" · ") : "Personne affectée"}</p>
+                  {slot.notes ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{slot.notes}</p> : null}
+                </div>
+              ))}
+            </section>
+          ) : null}
         </TabsContent>
         <TabsContent value="documents">
           <Card>
