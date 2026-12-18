@@ -153,8 +153,8 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
             const inactive = m.status !== "active" || !!m.archived;
             return <label key={m.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50">
               <Checkbox checked={isAssigned} disabled={assign.isPending || remove.isPending || (inactive && !isAssigned)} onCheckedChange={(checked) => {
-                if (checked && !isAssigned) assign.mutate({ assignmentId: assignment.id, memberId: m.id });
-                if (!checked && assignedRow) remove.mutate(assignedRow.id);
+                if (checked === true && !isAssigned) assign.mutate({ assignmentId: assignment.id, memberId: m.id });
+                if (checked === false && assignedRow) remove.mutate(assignedRow.id);
               }} />
               <span className={inactive ? "text-muted-foreground" : ""}>{m.full_name}{inactive ? " · Inactif" : ""}</span>
             </label>;
