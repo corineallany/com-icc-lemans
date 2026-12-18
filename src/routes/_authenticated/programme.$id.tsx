@@ -572,7 +572,6 @@ function ProgramSheet() {
                 const poleLabels = poleIds.map((poleId) => poleName.get(poleId)).filter((name): name is string => !!name);
                 const linkedSlots = [...new Map(memberAssignments.flatMap((r: any) => slotsForAssignmentMember(r.id)).map((slot: any) => [slot.id, slot])).values()];
                 const tasks = [...new Set(memberAssignments.map((r: any) => (program.assignments ?? []).find((a) => a.id === r.assignment_id)?.tasks).filter(Boolean))];
-                const modes = [...new Set(memberAssignments.map((r: any) => r.assignment_mode === "direct" ? "Affectation directe" : "Proposition acceptée"))];
                 const isTravelling = hasTravel && teamLocation(mid) === "travel";
                 return (
                   <div key={mid} className="rounded-lg border p-3">
@@ -580,7 +579,6 @@ function ProgramSheet() {
                       <div>
                         <b>{memberName.get(mid) ?? mid}</b>
                         <p className="text-sm text-muted-foreground">{poleLabels.join(", ")}</p>
-                        <p className="text-xs text-muted-foreground">{modes.join(" · ")}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {isTravelling ? <Badge>🚐 En déplacement</Badge> : null}
@@ -597,9 +595,9 @@ function ProgramSheet() {
                       </div>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1">
-                      {linkedSlots.length ? linkedSlots.map((slot: any) => (
+                      {linkedSlots.map((slot: any) => (
                         <Badge key={slot.id} variant="secondary">{slotLabel(slot)}</Badge>
-                      )) : <span className="text-xs text-muted-foreground">{(serviceSlots.data ?? []).length ? "Créneau individuel non renseigné" : "Besoin du programme"}</span>}
+                      ))}
                     </div>
                     {tasks.length ? <p className="mt-2 text-sm">{tasks.join(" · ")}</p> : null}
                   </div>
