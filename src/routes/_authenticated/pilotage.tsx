@@ -27,10 +27,11 @@ function Pilotage(){
  const activePoles=(poles.data??[]).filter(p=>!p.archived&& (access?.pilotage==="tous"||myPoleIds.includes(p.id)));
  if(roleLoading||scopes.isLoading)return <AppShell title="Pilotage"><Skeleton className="h-96"/></AppShell>;
  if(!access||access.pilotage==="interdit")return <AppShell title="Pilotage"><Card><CardContent className="p-6 text-sm text-muted-foreground">Vous n’avez pas accès à ce périmètre de pilotage.</CardContent></Card></AppShell>;
- const allowed=(key:keyof typeof MODULES)=>access[key]!=="interdit";
+ const moduleScope=(module:keyof typeof MODULES):Scope=>{const rank:Record<Scope,number>={interdit:0,moi:1,mon_pole:2,tous:3};return rank[access.pilotage]<rank[access[module]]?access.pilotage:access[module]};
+ const allowed=(key:keyof typeof MODULES)=>moduleScope(key)!=="interdit";
  const effectivePole=access.pilotage==="moi"?"mine":access.pilotage==="mon_pole"&&pole==="all"?"mine":pole;
  const inModuleScope=(module:keyof typeof MODULES,poleId:string|null|undefined,memberId?:string|null)=>{
-  const scope=access[module];
+  const scope=moduleScope(module);
   if(scope==="interdit")return false;
   if(scope==="moi")return !!member?.id&&memberId===member.id;
   const selected=effectivePole==="all"?null:effectivePole==="mine"?myPoleIds:[effectivePole];
@@ -38,16 +39,16 @@ function Pilotage(){
   return scope==="tous"&&(selected===null||!!poleId&&selected.includes(poleId));
  };
  const rows=(programs.data??[]).filter(p=>!p.archived&&p.status!=="cancelled"&&p.start_date>=range.from&&p.start_date<=range.to&&(
-  access.programmes==="moi"?p.assignments.some(a=>a.memberIds.includes(member?.id??"")):p.assignments.some(a=>inModuleScope("programmes",a.pole_id))
+  p.assignments.some(a=>inModuleScope("programmes",a.pole_id,a.memberIds.includes(member?.id??"")?member?.id:null))
  ));
- const withTeam=rows.filter(p=>p.assignments.some(a=>access.programmes==="moi"?a.memberIds.includes(member?.id??""):a.memberIds.length>0&&inModuleScope("programmes",a.pole_id)));
- const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=access[module];if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return effectivePole==="all"||(members.data?.links??[]).some((l:any)=>l.member_id===memberId&&(effectivePole==="mine"?myPoleIds.includes(l.pole_id):l.pole_id===effectivePole));return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&(effectivePole==="mine"||effectivePole===l.pole_id));};
+ const withTeam=rows.filter(p=>p.assignments.some(a=>a.memberIds.length>0&&inModuleScope("programmes",a.pole_id,a.memberIds.includes(member?.id??"")?member?.id:null)));
+ const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=moduleScope(module);if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return effectivePole==="all"||(members.data?.links??[]).some((l:any)=>l.member_id===memberId&&(effectivePole==="mine"?myPoleIds.includes(l.pole_id):l.pole_id===effectivePole));return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&(effectivePole==="mine"||effectivePole===l.pole_id));};
  const activeMembers=(members.data?.members??[]).filter((m:any)=>m.status==="active"&&memberInScope("membres",m.id));
  const memberIds=new Set(activeMembers.map((m:any)=>m.id));
  const pendingAvail=(availability.data??[]).filter((x:any)=>x.status==="pending"&&memberInScope("indisponibilites",x.member_id)).length;
  const evalPending=(evaluations.data??[]).filter((e:any)=>["submitted","revision_requested"].includes(e.status)&&inModuleScope("evaluations",e.pole_id,e.subject_member_id)).length;
  const lateTasks=(tasks.data??[]).filter((t:any)=>t.status!=="done"&&t.due_date&&t.due_date<today&&inModuleScope("taches",t.pole_id,t.assignee_member_id)).length;
- const canShowConflicts=access.programmes==="tous"&&access.indisponibilites==="tous"&&effectivePole==="all";
+ const canShowConflicts=moduleScope("programmes")==="tous"&&moduleScope("indisponibilites")==="tous"&&effectivePole==="all";
  const statsCards=[
   ...(allowed("programmes")?[<Kpi key="programmes" value={rows.length} label="Programmes sur la période" hint={`${range.from} → ${range.to}`} to="/programmes"/>,<Kpi key="team" value={withTeam.length} label="Programmes avec équipe affectée" hint="Affectations directes enregistrées" to="/programmes"/>]:[]),
   ...(canShowConflicts?[<Kpi key="conflicts" value={conflicts.length} label="Conflits détectés" hint="Double affectation, indisponibilité…" to="/conflits"/>]:[]),
