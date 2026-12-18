@@ -166,7 +166,7 @@ function Modeles() {
         poles: v.poles,
         checklist,
         task_templates: rich,
-        notification_rules: v.notification_rules,
+        notification_rules: v.notification_rules.filter((rule) => rule !== "response_deadline"),
       };
       const table: any = supabase.from("program_models");
       if (v.id) {
@@ -309,7 +309,7 @@ function Modeles() {
             .join(" | "),
         )
         .join("\n"),
-      notification_rules: arr(mm.notification_rules),
+      notification_rules: arr(mm.notification_rules).filter((rule) => rule !== "response_deadline"),
     };
   };
 
@@ -527,7 +527,6 @@ function Modeles() {
               <Field label="Notifications par défaut">
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { k: "response_deadline", l: "Rappel date limite" },
                     { k: "program_reminder", l: "Rappel avant programme" },
                   ].map((x) => {
                     const on = draft.notification_rules.includes(x.k);
