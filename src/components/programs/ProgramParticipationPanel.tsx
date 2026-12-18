@@ -37,12 +37,32 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
       return data ?? [];
     },
   });
+  const serviceSlots = useQuery({
+    queryKey: ["program-service-slots", programId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("program_service_slots")
+        .select("id,program_day_id,start_time,end_time,actual_start_date,position")
+        .eq("program_id", programId).order("position");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const memberSlots = useQuery({
+    queryKey: ["program-member-slots", programId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("program_assignment_member_slots")
+        .select("assignment_member_id,service_slot_id");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const poleById = useMemo(() => new Map(activePoles.map((p) => [p.id, p.name])), [activePoles]);
   const nameById = useMemo(() => new Map(members.map((m) => [m.id, m.full_name])), [members]);
   const refresh = async () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["programs"] }),
       qc.invalidateQueries({ queryKey: ["program-direct-team", programId] }),
+      qc.invalidateQueries({ queryKey: ["program-member-slots", programId] }),
       qc.invalidateQueries({ queryKey: ["timeline", "program", programId] }),
     ]);
   };
@@ -87,6 +107,37 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
     },
     onSuccess: async () => { await refresh(); toast.success("Personne retirée. La trace est conservée dans la timeline."); },
     onError: (e: any) => toast.error(e.message || "Retrait impossible."),
+  });
+  const setMemberSlots = useMutation({
+    mutationFn: async ({ assignmentMemberId, slotIds }: { assignmentMemberId: string; slotIds: string[] }) => {
+      if (!isStaff) throw new Error("Action réservée à la direction.");
+      const current = (memberSlots.data ?? []).filter((row: any) => row.assignment_member_id === assignmentMemberId);
+      const currentIds = new Set(current.map((row: any) => row.service_slot_id));
+      const nextIds = new Set(slotIds);
+      const toAdd = slotIds.filter((slotId) => !currentIds.has(slotId));
+      const toRemove = [...currentIds].filter((slotId) => !nextIds.has(slotId));
+      if (toRemove.length) {
+        const { error } = await (supabase as any).from("program_assignment_member_slots")
+          .delete().eq("assignment_member_id", assignmentMemberId).in("service_slot_id", toRemove);
+        if (error) throw error;
+      }
+      if (toAdd.length) {
+        const { error } = await (supabase as any).from("program_assignment_member_slots").insert(
+          toAdd.map((service_slot_id) => ({ assignment_member_id: assignmentMemberId, service_slot_id })),
+        );
+        if (error) throw error;
+      }
+      const person = (assignmentRows.data ?? []).find((row: any) => row.id === assignmentMemberId);
+      await logAction({
+        action: "creneaux_personne_modifies",
+        entity: "program",
+        entityId: programId,
+        detail: (nameById.get(person?.member_id) ?? "Membre") + " · " + slotIds.length + " créneau(x)",
+        actorName: member?.full_name,
+      });
+    },
+    onSuccess: refresh,
+    onError: (e: any) => toast.error(e.message || "Impossible d’enregistrer les créneaux."),
   });
   const saveInstructions = useMutation({
     mutationFn: async ({ id, tasks }: { id: string; tasks: string }) => {
@@ -155,7 +206,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
     onSuccess: async () => { await refresh(); toast.success("Service retiré avec toutes ses personnes affectées. L’historique est conservé."); },
     onError: (e: any) => toast.error(e.message || "Impossible de retirer ce service."),
   });
-  if (assignmentRows.isLoading || memberships.isLoading) return <p className="text-sm text-muted-foreground">Chargement des équipes…</p>;
+  if (assignmentRows.isLoading || memberships.isLoading || serviceSlots.isLoading || memberSlots.isLoading) return <p className="text-sm text-muted-foreground">Chargement des équipes…</p>;
   const rows = assignmentRows.data ?? [];
   const activeRows = rows.filter((r: any) => ["direct", "proposal"].includes(r.assignment_mode) && !["covered", "withdrawn", "refused"].includes(r.process_status));
   const q = search.trim().toLocaleLowerCase("fr");
@@ -187,6 +238,24 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
               <span className={inactive ? "text-muted-foreground" : ""}>{m.full_name}{inactive ? " · Inactif" : ""}</span>
             </label>;
           })}</div>
+          {serviceSlots.data?.length ? <div className="space-y-2 rounded-lg bg-muted/30 p-3">
+            <p className="text-xs font-semibold text-muted-foreground">Créneaux — coche ceux sur lesquels chaque personne intervient :</p>
+            {assigned.map((row: any) => {
+              const selected = (memberSlots.data ?? []).filter((x: any) => x.assignment_member_id === row.id).map((x: any) => x.service_slot_id);
+              return <div key={row.id} className="space-y-1 border-b pb-2 last:border-0">
+                <p className="text-sm font-medium">{nameById.get(row.member_id) ?? "Membre"}</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {serviceSlots.data.map((slot: any) => <label key={slot.id} className="flex items-center gap-2 text-xs">
+                    <Checkbox checked={selected.includes(slot.id)} disabled={setMemberSlots.isPending} onCheckedChange={(checked) => {
+                      const next = checked === true ? [...selected, slot.id] : selected.filter((id: string) => id !== slot.id);
+                      setMemberSlots.mutate({ assignmentMemberId: row.id, slotIds: next });
+                    }} />
+                    <span>{slot.actual_start_date ? new Date(slot.actual_start_date + "T12:00:00").toLocaleDateString("fr-FR") + " · " : ""}{String(slot.start_time ?? "").slice(0,5)}–{String(slot.end_time ?? "").slice(0,5)}</span>
+                  </label>)}
+                </div>
+              </div>;
+            })}
+          </div> : null}
           <Instructions assignment={assignment} onSave={(tasks) => saveInstructions.mutate({ id: assignment.id, tasks })} saving={saveInstructions.isPending} />
         </> : assignment.tasks ? <p className="text-sm text-muted-foreground">{assignment.tasks}</p> : null}
       </section>;
