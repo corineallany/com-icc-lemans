@@ -35,6 +35,7 @@ function ServicesAutonomes() {
   const viewHistory = useRef<Array<typeof view>>([]);
   const navigateView = (next: typeof view) => { if (next !== view) viewHistory.current.push(view); setView(next); };
   const goBackView = (fallback: typeof view) => { setView(viewHistory.current.pop() ?? fallback); };
+  const closeDay = (fallback: typeof view) => { if (viewHistory.current.at(-1) === "day") viewHistory.current.pop(); setView(fallback); };
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [detailDate, setDetailDate] = useState("");
@@ -461,7 +462,7 @@ function ServicesAutonomes() {
       <Card><CardHeader><CardTitle>{selectedSlot?.program_id ? selectedSlot.label : prettyDate(detailDate)}</CardTitle><p className="text-sm text-muted-foreground">{selectedSlot?.program_id ? prettyDate(detailDate) + " · Graphisme" : serviceName}</p></CardHeader><CardContent className="space-y-4">
         <div><Label>Personnes de service</Label><div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}</label>)}</div></div>
         <div><Label>Consignes et tâches à effectuer</Label><Textarea value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Décris précisément ce que la ou les personnes doivent faire…" rows={4}/></div>
-        <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => navigateView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>Annuler</Button></div>
+        <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => closeDay(serviceName === "Graphisme" ? "graphisme" : "calendar")}>Annuler</Button></div>
         <div className="border-t pt-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Historique des modifications</h3><p className="text-xs text-muted-foreground">Les anciennes affectations restent conservées, même après retrait.</p></div><span className="text-xs text-muted-foreground">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length} action(s)</span></div>
           {(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length === 0 ? <p className="text-sm text-muted-foreground">Aucune modification enregistrée pour cette date.</p> :
