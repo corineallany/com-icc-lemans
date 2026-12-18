@@ -224,6 +224,36 @@ function ProgramSheet() {
     },
     onError: (e: any) => toast.error(e.message || "Impossible de modifier la tâche."),
   });
+  const postService = useQuery({
+    queryKey: ["program-post-service", id],
+    enabled: !!program,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("program_debriefs")
+        .select("*")
+        .eq("program_id", id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const [postServiceDraft, setPostServiceDraft] = useState({
+    went_well: "",
+    difficulties: "",
+    to_improve: "",
+    summary: "",
+    needs: "",
+  });
+  useEffect(() => {
+    const saved = postService.data;
+    setPostServiceDraft({
+      went_well: saved?.went_well ?? "",
+      difficulties: saved?.difficulties ?? "",
+      to_improve: saved?.to_improve ?? "",
+      summary: saved?.summary ?? "",
+      needs: saved?.needs ?? "",
+    });
+  }, [postService.data]);
   const [taskTitle, setTaskTitle] = useState("");
   const savePostService = useMutation({ mutationFn: async () => { if (!member?.id || !actualTeamMembers.includes(member.id)) throw new Error("Seules les personnes ayant servi peuvent renseigner ce bilan."); const payload = { ...postServiceDraft, program_id: id, author_member_id: member.id, created_by: userId ?? null, updated_at: new Date().toISOString(), status: "draft" }; const existing = postService.data; const result = existing ? await (supabase as any).from("program_debriefs").update(payload).eq("id", existing.id) : await (supabase as any).from("program_debriefs").insert(payload); if (result.error) throw result.error; await logAction({ action: existing ? "post_service_modifie" : "post_service_cree", entity: "program", entityId: id, detail: "Bilan collectif du programme", actorName: member.full_name }); }, onSuccess: () => { qc.invalidateQueries({ queryKey: ["program-post-service", id] }); qc.invalidateQueries({ queryKey: ["timeline", "program", id] }); toast.success("Bilan collectif enregistré"); }, onError: (e: any) => toast.error(e.message || "Impossible d’enregistrer le bilan.") });
   const reorderProgramTask = useMutation({
