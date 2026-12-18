@@ -1,3 +1,23 @@
+CREATE OR REPLACE FUNCTION icc_private.is_notification_manager()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.app_settings s
+    JOIN public.members m ON m.id = s.supervisor_member_id
+    WHERE s.id = 'main'
+      AND m.auth_user_id = (SELECT auth.uid())
+      AND NOT m.deleted
+      AND m.status = 'active'
+  );
+$function$
+
+REVOKE ALL ON FUNCTION icc_private.is_notification_manager() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION icc_private.is_notification_manager() TO authenticated;
+GRANT USAGE ON SCHEMA icc_private TO authenticated;
 CREATE TABLE IF NOT EXISTS public.notification_event_settings (
  event_type text PRIMARY KEY, label text NOT NULL, enabled boolean NOT NULL DEFAULT true,
  in_app_enabled boolean NOT NULL DEFAULT true, push_enabled boolean NOT NULL DEFAULT true,
@@ -67,6 +87,12 @@ AS $function$
   );
 $function$
 
+INSERT INTO public.notification_event_settings(event_type,label,title_template,body_template)
+VALUES
+('affectation_directe','Affectation directe','Tu es programmé(e) · {pole}','Hey {prenom}, tu es programmé(e) au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !'),
+('autonomous_service_assignment','Affectation à un service autonome','Nouvelle affectation à un service autonome','Hey {prenom}, tu as une nouvelle affectation à un service autonome. {message}')
+ON CONFLICT(event_type) DO UPDATE SET label=EXCLUDED.label,title_template=EXCLUDED.title_template,body_template=EXCLUDED.body_template;
+
 CREATE OR REPLACE FUNCTION icc_private.emit(p_members text[], p_type text, p_title text, p_body text, p_link text, p_entity text, p_id text, p_key text)
  RETURNS void
  LANGUAGE plpgsql
@@ -101,6 +127,7 @@ DECLARE
   v_pole_name text;
   v_service_date date;
   v_service_time time;
+  v_target_date date;
   v_title_template text;
   v_body_template text;
   v_base_title text;
@@ -130,7 +157,8 @@ BEGIN
       ORDER BY d.service_date LIMIT 1
     ) day_info ON true
     WHERE am.id::text=NEW.entity_id AND am.member_id=NEW.member_id LIMIT 1;
-  ELSIF NEW.type = 'programme_rappel' AND NEW.entity_type = 'program' THEN
+  ELSIF NEW.entity_type = 'program' THEN
+    IF NEW.type = 'programme_rappel' THEN v_target_date := nullif(split_part(coalesce(NEW.idempotency_key,''),':',3),'')::date; END IF;
     SELECT p.title,po.name,coalesce(day_info.service_date,p.start_date),coalesce(day_info.start_time,p.start_time)
     INTO v_program_title,v_pole_name,v_service_date,v_service_time
     FROM public.programs p
@@ -142,7 +170,7 @@ BEGIN
       FROM public.program_days d
       LEFT JOIN public.program_assignment_member_slots ms ON ms.assignment_member_id=am.id AND ms.program_day_id=d.id
       LEFT JOIN public.program_service_slots ss ON ss.id=ms.service_slot_id
-      WHERE d.program_id=p.id AND d.service_date>=v_today AND (NOT p.detailed_scheduling OR ms.id IS NOT NULL)
+      WHERE d.program_id=p.id AND ((v_target_date IS NULL AND d.service_date>=v_today) OR d.service_date=v_target_date) AND (NOT p.detailed_scheduling OR ms.id IS NOT NULL)
       ORDER BY d.service_date LIMIT 1
     ) day_info ON true
     WHERE p.id=NEW.entity_id LIMIT 1;
