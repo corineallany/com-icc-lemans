@@ -132,7 +132,7 @@ BEGIN
     WHERE am.id::text=NEW.entity_id AND am.member_id=NEW.member_id LIMIT 1;
   ELSIF NEW.entity_type = 'program' THEN
     IF NEW.type = 'programme_rappel' THEN v_target_date := nullif(split_part(coalesce(NEW.idempotency_key,''),':',3),'')::date; END IF;
-    SELECT p.title,po.name,coalesce(day_info.service_date,p.start_date),coalesce(day_info.start_time,p.start_time)
+    SELECT p.title,po.name,coalesce(day_info.service_date,v_target_date,p.start_date),coalesce(day_info.start_time,p.start_time)
     INTO v_program_title,v_pole_name,v_service_date,v_service_time
     FROM public.programs p
     JOIN public.program_assignments a ON a.program_id=p.id
