@@ -291,7 +291,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         recurrence: v.recurrence || null,
         recurrence_until: v.recurrence === "ponctuel" ? null : v.recurrence_until || null,
         recurrence_rule: v.recurrence_rule,
-        travel_member_ids: [],
         audience: v.audience || null,
         onsite: v.onsite.trim() || null,
         travel: v.travel.trim() || null,
