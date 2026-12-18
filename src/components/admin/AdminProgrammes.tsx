@@ -398,6 +398,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         )
       )
         throw new Error("Chaque créneau doit avoir une date, une heure de début et une heure de fin différentes. Un créneau peut se terminer après minuit.");
+      const selectedPoles = { ...v.poles };
       const targetPoles = Object.entries(selectedPoles).filter(([, x]) => x.selected).map(([id]) => id);
       const check = await (supabase as any).rpc("check_program_write_access", { p_program_id: v.id ?? null, p_poles: targetPoles, p_generate: dates.length > 1 });
       if (check.error) throw check.error;
