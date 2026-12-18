@@ -143,7 +143,7 @@ function ProgramSheet() {
       if (!periodIds.length) return [];
       const [slotsRes, assignmentsRes] = await Promise.all([
         db.from("autonomous_service_slots").select("id,period_id,starts_at,ends_at,notes").in("period_id", periodIds).order("starts_at"),
-        db.from("autonomous_service_assignments").select("id,period_id,slot_id,user_id,status").in("period_id", periodIds).eq("status", "confirmed"),
+        db.from("autonomous_service_assignments").select("id,period_id,slot_id,user_id,status").in("period_id", periodIds).in("status", ["confirmed", "completed"]),
       ]);
       if (slotsRes.error || assignmentsRes.error) throw slotsRes.error || assignmentsRes.error;
       const start = program!.start_date;
