@@ -12,8 +12,8 @@ import {
 
 /**
  * The legacy fields remain in the draft type temporarily so existing saved
- * programmes can be edited safely. The UI for a service slot intentionally
- * exposes only its date and hours; staffing is configured by pole below.
+ * programmes can be read safely. This editor only manages dates and hours;
+ * services are chosen separately and people are assigned in the event sheet.
  */
 export type ServiceSlotDraft = {
   key: string;
@@ -116,7 +116,7 @@ export function ProgramServiceSlotsEditor(props: Props) {
             <div>
               <h3 className="font-black text-icc-violet">Créneaux du programme</h3>
               <p className="text-xs text-muted-foreground">
-                Ici, on définit uniquement la date et les horaires. Les besoins et les membres se règlent par pôle plus bas.
+                Ici, on définit uniquement la date et les horaires. Les services se choisissent séparément et les personnes sont affectées dans la fiche du programme.
               </p>
             </div>
             <Button
