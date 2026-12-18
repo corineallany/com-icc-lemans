@@ -24,7 +24,7 @@ function preview(value:string){return Object.entries(EXAMPLES).reduce((s,[k,v])=
 
 export const Route=createFileRoute("/_authenticated/gestion-notifications")({component:GestionNotifications});
 function GestionNotifications(){
- const {role,roles,loading,userId}=useCurrentRole(); const qc=useQueryClient(); const canManage=role==="responsable"||(roles??[]).includes("admin_technique");
+ const {role,isTechAdmin,loading,userId}=useCurrentRole(); const qc=useQueryClient(); const canManage=role==="responsable"||isTechAdmin;
  const settings=useQuery({queryKey:["notification-event-settings"],queryFn:async()=>{const{data,error}=await (supabase as any).from("notification_event_settings").select("*").order("label");if(error)throw error;return data as EventSetting[]}});
  const rows=settings.data??[]; const [selected,setSelected]=useState("programme_affectation"); const [drafts,setDrafts]=useState<Record<string,Draft>>({});
  useEffect(()=>{if(!settings.data)return;setDrafts(Object.fromEntries(settings.data.map(r=>[r.event_type,{enabled:r.enabled,in_app_enabled:r.in_app_enabled,push_enabled:r.push_enabled,title_template:r.title_template,body_template:r.body_template,offset_minutes:r.offset_minutes}])));if(!settings.data.some(r=>r.event_type===selected)&&settings.data[0])setSelected(settings.data[0].event_type)},[settings.data]);
