@@ -191,7 +191,7 @@ function ServicesAutonomes() {
       if (!canManage || !graphismeModel) throw new Error("Tu n'as pas les droits pour gérer le Graphisme.");
       if (!/^\\d{4}-\\d{2}$/.test(graphismeMonth)) throw new Error("Choisis un mois valide.");
       const first = graphismeMonth + "-01";
-      const lastDay = dateKey(new Date(Number(graphismeMonth.slice(0, 4)), Number(graphismeMonth.slice(5, 7)), 0));
+      const lastDay = dateKey(new Date(Number(graphismeMonth.slice(0, 4)), Number(graphismeMonth.slice(5, 7)), 0).toISOString());
       let targetPeriod = (periods.data ?? []).find((p: any) => p.model_id === graphismeModel.id && monthKey(p.planning_month ?? p.starts_on) === graphismeMonth);
       if (!targetPeriod) {
         const { data, error } = await (supabase as any).from("autonomous_service_periods").insert({
