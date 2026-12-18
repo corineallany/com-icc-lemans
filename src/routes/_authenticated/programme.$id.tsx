@@ -67,7 +67,7 @@ function ProgramSheet() {
   const focusDate = new URLSearchParams(window.location.search).get("date");
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab") ?? "infos";
-    return ["infos", "participation", "taches", "equipe", "documents", "timeline", "sur-place", "deplacement"].includes(requested) ? requested : "infos";
+    return ["infos", "participation", "taches", "equipe", "documents", "timeline"].includes(requested) ? requested : "infos";
   });
   const { member, isStaff } = useCurrentRole();
   const qc = useQueryClient();
