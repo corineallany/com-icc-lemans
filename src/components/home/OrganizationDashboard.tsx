@@ -35,7 +35,7 @@ export function OrganizationDashboard({period}:{period:DashboardPeriod}){
  const selectedPoleIds=effective==="all"?null:effective==="mine"?myPoleIds:effective.startsWith("pole:")?[effective.slice(5)]:myPoleIds;
  const inSelectedScope=(poleId:string|null|undefined)=>selectedPoleIds===null||!!poleId&&selectedPoleIds.includes(poleId);
  const moduleAllows=(module:keyof typeof MODULES)=>access[module]!=="interdit";
- const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=access[module];if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return true;return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&inSelectedScope(l.pole_id));};\n const inScope=(module:keyof typeof MODULES,poleId:string|null|undefined,memberId?:string|null)=>{
+ const memberInScope=(module:keyof typeof MODULES,memberId:string)=>{const scope=access[module];if(scope==="interdit")return false;if(scope==="moi")return memberId===member?.id;if(scope==="tous")return selectedPoleIds===null||(members.data?.links??[]).some((l:any)=>l.member_id===memberId&&inSelectedScope(l.pole_id));return (members.data?.links??[]).some((l:any)=>l.member_id===memberId&&myPoleIds.includes(l.pole_id)&&inSelectedScope(l.pole_id));};\n const inScope=(module:keyof typeof MODULES,poleId:string|null|undefined,memberId?:string|null)=>{
   const scope=access[module];
   if(scope==="interdit")return false;
   if(scope==="moi")return !!member?.id&&memberId===member.id;
