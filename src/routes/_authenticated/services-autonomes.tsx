@@ -33,6 +33,9 @@ function ServicesAutonomes() {
   const [activePeriodId, setActivePeriodId] = useState(() => new URLSearchParams(window.location.search).get("periodId") ?? "");
   const [view, setView] = useState<"home" | "month" | "create" | "calendar" | "graphisme" | "day">(() => new URLSearchParams(window.location.search).has("periodId") ? "calendar" : "home");
   const viewHistory = useRef<Array<typeof view>>([]);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const handleSwipeStart = (event: any) => { const target = event.target as HTMLElement; if (target.closest("input,textarea,select,button,a,[role=button],.overflow-x-auto")) { swipeStart.current = null; return; } const touch = event.touches[0]; swipeStart.current = touch.clientX <= 28 ? { x: touch.clientX, y: touch.clientY } : null; };
+  const handleSwipeEnd = (event: any) => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const touch = event.changedTouches[0]; const dx = touch.clientX - start.x, dy = touch.clientY - start.y; if (dx > 90 && Math.abs(dy) < 65) { const fallback = view === "day" ? "calendar" : view === "create" ? "home" : view === "calendar" || view === "graphisme" ? "month" : "home"; goBackView(fallback); } };
   const navigateView = (next: typeof view) => { if (next !== view) viewHistory.current.push(view); setView(next); };
   const goBackView = (fallback: typeof view) => { setView(viewHistory.current.pop() ?? fallback); };
   const closeDay = (fallback: typeof view) => { if (viewHistory.current.at(-1) === "day") viewHistory.current.pop(); setView(fallback); };
@@ -396,6 +399,7 @@ function ServicesAutonomes() {
   };
 
   return <AppShell title="Services autonomes" subtitle="Les plannings mensuels de chaque service, simplement.">
+    <div onTouchStart={handleSwipeStart} onTouchEnd={handleSwipeEnd}>
     {view === "home" && <div className="space-y-5">
       {canManage && <div className="flex flex-wrap gap-2"><Button onClick={() => { setServiceId(""); setMonth(new Date().toISOString().slice(0, 7)); navigateView("create"); }} className="w-full sm:w-auto">+ Créer planning</Button></div>}
       <Card><CardHeader><CardTitle>Planning</CardTitle></CardHeader><CardContent className="space-y-2">
@@ -478,5 +482,6 @@ function ServicesAutonomes() {
         </div>
       </CardContent></Card>
     </div>}
+    </div>
   </AppShell>;
 }
