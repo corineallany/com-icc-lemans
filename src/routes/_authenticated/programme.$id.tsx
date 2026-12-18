@@ -64,6 +64,7 @@ const arr = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 function ProgramSheet() {
   const { id } = Route.useParams();
+  const focusDate = new URLSearchParams(window.location.search).get("date");
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab") ?? "infos";
     return ["infos", "participation", "taches", "equipe", "documents", "timeline", "sur-place", "deplacement"].includes(requested) ? requested : "infos";
@@ -127,7 +128,7 @@ function ProgramSheet() {
   // Lecture contextuelle des services autonomes : aucune donnée n'est copiée
   // dans le programme, on affiche simplement les affectations déjà enregistrées.
   const autonomousTeam = useQuery({
-    queryKey: ["program-autonomous-team", id, program?.start_date, program?.end_date],
+    queryKey: ["program-autonomous-team", id, program?.start_date, program?.end_date, focusDate],
     enabled: !!program?.start_date,
     queryFn: async () => {
       const db = supabase as any;
@@ -151,7 +152,7 @@ function ProgramSheet() {
       const names = new Map((membersRes.data ?? []).map((m: any) => [m.auth_user_id, m.full_name]));
       return (slotsRes.data ?? []).filter((slot: any) => {
         const date = String(slot.starts_at).slice(0, 10);
-        return date >= start && date <= end;
+        return focusDate ? date === focusDate : date >= start && date <= end;
       }).map((slot: any) => ({
         ...slot,
         serviceName: models.get(periods.find((p: any) => p.id === slot.period_id)?.model_id) ?? "Service autonome",
@@ -610,7 +611,7 @@ function ProgramSheet() {
           </Card>
           {(autonomousTeam.data ?? []).length ? (
             <section className="space-y-3">
-              <h3 className="font-semibold text-icc-violet">Services autonomes prévus ces jours-là</h3>
+              <h3 className="font-semibold text-icc-violet">{focusDate ? "Services autonomes prévus ce jour-là" : "Services autonomes prévus sur la période"}</h3>
               <p className="text-xs text-muted-foreground">Affichage contextuel uniquement : ces plannings restent gérés dans Services autonomes.</p>
               {(autonomousTeam.data ?? []).map((slot: any) => (
                 <div key={slot.id} className="space-y-1 border-b pb-3 last:border-0">
