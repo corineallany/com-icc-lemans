@@ -487,7 +487,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         action: v.id ? "programme_modifie" : "programme_cree",
         entity: "program",
         entityId: id,
-        detail: `${v.title} · réponses avant ${v.response_deadline}`,
+        detail: v.title,
         actorName: actor?.full_name,
       });
     },
@@ -595,12 +595,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                   {formatProgramDate(p.start_date)}
                   {p.end_date && p.end_date !== p.start_date ? ` – ${formatProgramDate(p.end_date)}` : ""}
                 </p>
-                {(p as any).response_deadline ? (
-                  <p className="text-xs text-muted-foreground">
-                    Réponses attendues avant le{" "}
-                    {formatProgramDate((p as any).response_deadline)}
-                  </p>
-                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => edit(p)}>
