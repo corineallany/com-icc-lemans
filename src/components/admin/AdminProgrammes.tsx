@@ -8,7 +8,6 @@ import { useCurrentRole } from "@/hooks/useAuth";
 import { RecurrenceFields } from "@/components/programs/RecurrenceFields";
 import { recurrenceDates, type RecurrenceRule } from "@/lib/recurrence";
 import {
-  canonicalProgramFormat,
   canonicalProgramRecurrence,
   PROGRAM_EDITOR_AUDIENCE_OPTIONS,
   PROGRAM_EDITOR_FORMAT_OPTIONS,
@@ -16,8 +15,6 @@ import {
 } from "@/lib/programLabels";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  availabilityQuery,
-  membersQuery,
   polesQuery,
   programsQuery,
   logAction,
@@ -154,16 +151,12 @@ const dateRange = (start: string, end: string) => {
 
 export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: boolean }) {
   const programs = useQuery(programsQuery),
-    poles = useQuery(polesQuery),
-    members = useQuery(membersQuery),
-    availability = useQuery(availabilityQuery);
+    poles = useQuery(polesQuery);
   const qc = useQueryClient();
   const { member: actor } = useCurrentRole();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [programPeriod, setProgramPeriod] = useState<"past" | "today" | "upcoming">("today");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [showAllComMembers, setShowAllComMembers] = useState(false);
-  const [globalPoleChoice, setGlobalPoleChoice] = useState<Record<string, string>>({});
   useEffect(() => {
     if (openNewOnMount) {
       setDraft(emptyDraft());
@@ -189,22 +182,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
   }, [activePrograms, today]);
   const visiblePrograms = programsByPeriod[programPeriod];
   const activePoles = useMemo(() => (poles.data ?? []).filter((p) => !p.archived), [poles.data]);
-  const links = members.data?.links ?? [],
-    allMembers = members.data?.members ?? [];
-  function unavailable(mid: string) {
-    if (!draft?.start_date) return false;
-    const s = new Date(`${draft.start_date}T${draft.start_time || "00:00"}:00`).getTime(),
-      e = new Date(
-        `${draft.end_date || draft.start_date}T${draft.end_time || "23:59"}:00`,
-      ).getTime();
-    return (availability.data ?? []).some(
-      (a: any) =>
-        a.member_id === mid &&
-        a.status === "validated" &&
-        new Date(a.validated_starts_at || a.starts_at).getTime() <= e &&
-        new Date(a.validated_ends_at || a.ends_at).getTime() >= s,
-    );
-  }
   async function edit(p: ProgramWithDetails) {
     const map: Record<string, PoleDraft> = {};
     p.assignments.forEach(
@@ -871,32 +848,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
                 }
                 onChange={(serviceSlots) => setDraft({ ...draft, serviceSlots })}
               />
-              {draft.detailed_scheduling && draft.serviceSlots.length > 0 ? (
-                <section className="space-y-2 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
-                  <h3 className="font-black text-icc-violet">Mode de mobilisation</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Choisis dès maintenant comment les demandes seront organisées. Tu peux ensuite modifier ce réglage dans « Participation & besoins ».
-                  </p>
-                  <Select
-                    value={draft.slot_selection_mode}
-                    onValueChange={(value: "organizer" | "member") => setDraft({ ...draft, slot_selection_mode: value })}
-                  >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="member">Mobilisation globale : les membres sollicités indiquent les créneaux où ils sont disponibles</SelectItem>
-                      <SelectItem value="organizer">Créneau par créneau : le responsable sollicite ou affecte sur des horaires précis</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    {draft.slot_selection_mode === "member"
-                      ? "Les demandes « Solliciter » portent sur le programme et les membres choisissent leurs disponibilités. Les affectations sont confirmées ensuite dans la fiche du programme. Une affectation directe peut toujours être limitée à des créneaux précis."
-                      : "Pour chaque personne sollicitée ou affectée, sélectionne les créneaux concernés ci-dessous. Les demandes sont envoyées lors de l’enregistrement du programme."}
-                  </p>
-                </section>
-              ) : null}
-              <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
-                Tu peux toujours sélectionner les pôles, préciser les besoins par créneau, puis choisir les personnes à solliciter ou à affecter directement. Pour un programme simple sans créneaux détaillés, le fonctionnement reste inchangé : aucun mode de mobilisation supplémentaire n’est demandé.
-              </p>
+
               <section className="space-y-3">
                 <h3 className="font-black text-icc-violet">Services à prévoir</h3>
                 <p className="text-xs text-muted-foreground">
