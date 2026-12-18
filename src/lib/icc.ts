@@ -30,13 +30,32 @@ export const AVAILABILITY_STATUS_LABEL:Record<string,string>={pending:"En attent
 export type Attendance=Tables["program_attendance"]["Row"]; export type ProgramDocument=Tables["program_documents"]["Row"]; export type InternalNote=Tables["internal_notes"]["Row"]; export type NotificationPreference=Tables["notification_preferences"]["Row"];
 export const PRESENCE_LABEL:Record<string,string>={present:"Présent",absent:"Absent",retard:"Retard",partiel:"Présence partielle",remplace:"Remplacé",renfort:"Renfort"}; export const COMPLETION_LABEL:Record<string,string>={total:"Réalisé totalement",partiel:"Réalisé partiellement",non:"Non réalisé"};
 export const INCIDENT_TYPES=["Technique","Organisation","Matériel","Retard-absence","Communication","Autre"]as const;
-export const NOTIFICATION_EVENTS:Array<{key:string;label:string}>=[
- {key:"programme_affectation",label:"Affectation à un programme"},{key:"affectation_directe",label:"Affectation directe à un programme"},{key:"autonomous_service_assignment",label:"Affectation à un service autonome"},{key:"autonomous_service_rappel",label:"Rappel avant un service autonome"},{key:"graphisme_programme",label:"Graphisme : notification sur un programme"},{key:"graphisme_deadline_rappel",label:"Graphisme : rappel de deadline"},{key:"programme_retrait",label:"Retrait d’un programme"},{key:"programme_rappel",label:"Rappel avant un service"},{key:"programme_modification",label:"Programme me concernant modifié / reporté / annulé"},{key:"sollicitation",label:"Sollicitation : réponse attendue"},{key:"sollicitation_modification",label:"Sollicitation modifiée"},{key:"proposition_programme",label:"Proposition de programme"},{key:"besoin_pole_ouvert",label:"Besoin ouvert dans un pôle"},{key:"reponse_attendue",label:"Réponse attendue"},
- {key:"indisponibilite",label:"Indisponibilité personnelle"},{key:"conflit_planning",label:"Conflit de planning détecté"},
- {key:"formation_affectation",label:"Nouveau parcours / formation attribué"},{key:"formation_session",label:"Session de formation planifiée ou modifiée"},{key:"formation_progression",label:"Étape de formation validée / progression"},{key:"formation_terminee",label:"Formation ou parcours terminé"},
- {key:"evaluation",label:"Évaluation à rédiger, soumise, à réviser ou validée"},{key:"objectif_evaluation",label:"Objectif d’évaluation créé, modifié ou arrivé à échéance"},{key:"post_service",label:"Post-service à compléter ou finalisé"},{key:"debrief_contribution",label:"Contribution post-service demandée / reçue"},
- {key:"tache",label:"Tâche assignée, modifiée ou arrivée à échéance"},{key:"vie_equipe",label:"Nouvel événement Vie d’équipe / modification"},{key:"sondage",label:"Nouveau sondage ou sondage modifié"},{key:"anniversaire",label:"Rappel anniversaire d’un membre"},
- {key:"materiel",label:"Matériel : demande, incident, prêt ou décision"},{key:"finance",label:"Finance : contribution ou opération nécessitant mon action"},{key:"document",label:"Nouveau document ou ressource me concernant"},{key:"administration",label:"Alerte administrative ou action nécessitant mon attention"}
+export const NOTIFICATION_EVENTS:Array<{key:string;label:string}>= [
+ {key:"programme_affectation",label:"Personne affectée à un programme"},
+ {key:"programme_retrait",label:"Affectation retirée d’un programme"},
+ {key:"programme_modification",label:"Programme modifié, reporté ou annulé"},
+ {key:"programme_rappel",label:"Rappel avant un programme"},
+ {key:"autonomous_service_assignment",label:"Personne affectée à un service autonome"},
+ {key:"autonomous_service_rappel",label:"Rappel avant un service autonome"},
+ {key:"graphisme_programme",label:"Nouvelle tâche Graphisme liée à un programme"},
+ {key:"graphisme_deadline_rappel",label:"Rappel de deadline Graphisme"},
+ {key:"indisponibilite",label:"Indisponibilité personnelle créée ou mise à jour"},
+ {key:"conflit_planning",label:"Conflit de planning détecté"},
+ {key:"tache",label:"Tâche assignée, modifiée ou arrivée à échéance"},
+ {key:"post_service",label:"Retour collectif de post-service"},
+ {key:"vie_equipe",label:"Événement Vie d’équipe créé ou modifié"},
+ {key:"formation_affectation",label:"Formation attribuée"},
+ {key:"formation_session",label:"Session de formation planifiée ou modifiée"},
+ {key:"formation_progression",label:"Progression de formation"},
+ {key:"formation_terminee",label:"Formation terminée"},
+ {key:"evaluation",label:"Évaluation à rédiger, soumise ou validée"},
+ {key:"objectif_evaluation",label:"Objectif d’évaluation à suivre"},
+ {key:"materiel",label:"Demande ou incident matériel"},
+ {key:"finance",label:"Information ou opération financière"},
+ {key:"document",label:"Nouveau document ou ressource"},
+ {key:"anniversaire",label:"Anniversaire d’un membre"},
+ {key:"administration",label:"Information administrative"},
+ {key:"notification_test",label:"Notification de test"}
 ];
 export const attendanceQuery=queryOptions({queryKey:["program-attendance"],queryFn:async()=>unwrap(await supabase.from("program_attendance").select("*"))});
 export const programDocumentsQuery=queryOptions({queryKey:["program-documents"],queryFn:async()=>unwrap(await supabase.from("program_documents").select("*").order("created_at"))});
