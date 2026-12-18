@@ -26,9 +26,10 @@ function ServicesAutonomes() {
   const { userId, isStaff } = useCurrentRole();
   const canManage = !!isStaff;
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [activePeriodId, setActivePeriodId] = useState(() => new URLSearchParams(window.location.search).get("periodId") ?? "");
-  const [view, setView] = useState<"home" | "create" | "calendar" | "day">(() => new URLSearchParams(window.location.search).has("periodId") ? "calendar" : "home");
+  const [view, setView] = useState<"home" | "month" | "create" | "calendar" | "day">(() => new URLSearchParams(window.location.search).has("periodId") ? "calendar" : "home");
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [detailDate, setDetailDate] = useState("");
@@ -66,6 +67,15 @@ function ServicesAutonomes() {
       return data ?? [];
     },
   });
+
+  const periodsByMonth = useMemo(() => {
+    const groups = new Map<string, any[]>();
+    for (const period of periods.data ?? []) {
+      const key = monthKey(period.planning_month ?? period.starts_on);
+      groups.set(key, [...(groups.get(key) ?? []), period]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a));
+  }, [periods.data]);
 
   const existingPeriod = useMemo(
     () => (periods.data ?? []).find((p: any) => p.model_id === serviceId && monthKey(p.planning_month ?? p.starts_on) === month),
@@ -242,12 +252,20 @@ function ServicesAutonomes() {
 
   return <AppShell title="Services autonomes" subtitle="Les plannings mensuels de chaque service, simplement.">
     {view === "home" && <div className="space-y-5">
-      {canManage && <Button onClick={() => setView("create")} className="w-full sm:w-auto">+ Créer un planning</Button>}
-      <Card><CardHeader><CardTitle>Plannings créés</CardTitle></CardHeader><CardContent className="space-y-3">
-        {(periods.data ?? []).length === 0 ? <EmptyState title="Aucun planning créé" description="Les plannings mensuels apparaîtront ici."/> :
-          (periods.data ?? []).map((p: any) => <button key={p.id} onClick={() => { setActivePeriodId(p.id); setServiceId(p.model_id); setMonth(monthKey(p.planning_month ?? p.starts_on)); setView("calendar"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
-            <span><b className="block">{(models.data ?? []).find((m: any) => m.id === p.model_id)?.name ?? "Service"}</b><span className="text-sm text-muted-foreground">{monthLabel(monthKey(p.planning_month ?? p.starts_on))}</span></span><span className="text-sm text-primary">Ouvrir →</span>
+      {canManage && <Button onClick={() => setView("create")} className="w-full sm:w-auto">+ Nouveau planning</Button>}
+      <Card><CardHeader><CardTitle>Planning</CardTitle></CardHeader><CardContent className="space-y-2">
+        {periodsByMonth.length === 0 ? <EmptyState title="Aucun planning créé" description="Les mois avec des plannings apparaîtront ici."/> :
+          periodsByMonth.map(([monthKeyValue, monthPeriods]) => <button key={monthKeyValue} onClick={() => { setSelectedMonth(monthKeyValue); setView("month"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
+            <b className="capitalize">{monthLabel(monthKeyValue)}</b><span className="text-sm text-primary">Voir les services ({monthPeriods.length}) →</span>
           </button>)}
+      </CardContent></Card>
+    </div>}
+    {view === "month" && <div className="space-y-4">
+      <Button variant="ghost" onClick={() => setView("home")}>← Tous les mois</Button>
+      <Card><CardHeader><CardTitle className="capitalize">{monthLabel(selectedMonth)}</CardTitle><p className="text-sm text-muted-foreground">Choisis le service à consulter.</p></CardHeader><CardContent className="space-y-2">
+        {(periodsByMonth.find(([key]) => key === selectedMonth)?.[1] ?? []).map((p: any) => <button key={p.id} onClick={() => { setActivePeriodId(p.id); setServiceId(p.model_id); setMonth(selectedMonth); setView("calendar"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
+          <b>{(models.data ?? []).find((m: any) => m.id === p.model_id)?.name ?? "Service"}</b><span className="text-sm text-primary">Ouvrir →</span>
+        </button>)}
       </CardContent></Card>
     </div>}
 
