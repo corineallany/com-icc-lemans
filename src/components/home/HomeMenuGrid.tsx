@@ -31,8 +31,9 @@ const ITEMS:Item[]=[
 
 export function HomeMenuGrid(){
  const [expanded,setExpanded]=useState(false);
- const {role}=useCurrentRole();
- const visibleItems=ITEMS.filter(item=>item.key!=="gestion_notifications"||role==="responsable");
+ const {role,roles}=useCurrentRole();
+ const canManageNotifications=role==="responsable"||(roles??[]).includes("admin_technique");
+ const visibleItems=ITEMS.filter(item=>item.key!=="gestion_notifications"||canManageNotifications);
  return <section className="mt-6">
   <button type="button" aria-expanded={expanded} aria-controls="icc-home-modules" onClick={()=>setExpanded(value=>!value)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/50 p-4 text-left transition-colors hover:bg-violet-50">
    <span className="min-w-0"><b className="block text-sm text-icc-violet">Accès aux modules</b><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">Retrouvez toutes les fonctionnalités de COM ICC Le Mans. Les droits de modification restent appliqués selon votre rôle.</span></span>
