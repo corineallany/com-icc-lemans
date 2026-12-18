@@ -480,7 +480,6 @@ function ProgramSheet() {
                 }) : (serviceSlots.data ?? []).map((slot: any) => (
                   <div key={slot.id} className="rounded-lg border p-3 text-sm">
                     <b>{slot.label || "Créneau"}</b> · {formatDate(program.start_date)} · {slot.start_time || "—"} → {slot.end_time || "—"}
-                    {slot.required_count ? <span> · Besoin : {slot.required_count} personne(s)</span> : null}
                   </div>
                 ))}
               </CardContent>
