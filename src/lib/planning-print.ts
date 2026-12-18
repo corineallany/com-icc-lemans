@@ -27,7 +27,7 @@ export function buildIccMatrixHtml(input:{service:string;monthLabel:string;month
       });
       return '<tr><th>'+esc(row.date)+'</th>'+cells.map(cell=>'<td>'+cell+'</td>').join("")+'</tr>';
     }).join("");
-    const bodyRows = input.rows.length ? rows : '<tr><th>—</th><td colspan="\'+labels.length+\'"><div class="empty-state">Aucune personne affectée sur cette période.</div></td></tr>';
+    const bodyRows = input.rows.length ? rows : '<tr><th>—</th><td colspan="'+labels.length+'"><div class="empty-state">Aucune personne affectée sur cette période.</div></td></tr>';
     const first=offset===0;
     const sidebar=first&&input.columns.length<=4?'<aside><div class="quote-mark">“</div><p>'+esc(message[1])+'</p><strong>'+esc(message[2])+'</strong><div class="people-art"><i></i><i></i><i></i><i></i><i></i></div><div class="season">'+season+'</div><small>PRIÈRE · SERVICE · UNITÉ</small></aside>':'';
     pages.push('<section class="page"><header><div class="logo"><span class="logo-mark">ICC</span><span class="logo-name">IMPACT<br> CENTRE<br> CHRÉTIEN</span></div><div class="heading"><div class="eyebrow">ENSEMBLE POUR SA GLOIRE</div><h1>Planning</h1><div class="service">'+esc(input.service)+'</div></div><div class="month">'+esc(input.monthLabel)+'</div></header><div class="accent"></div><div class="content">'+sidebar+'<div class="table-wrap"><table><thead><tr><th>DATES</th>'+labels.map(label=>'<th>'+esc(label)+'</th>').join("")+'</tr></thead><tbody>'+bodyRows+'</tbody></table></div></div><footer><span>PRIÈRE</span><b>✦</b><span>SERVIR</span><b>✦</b><span>PARTAGER</span><b>✦</b><span>IMPACTER</span><em>Dieu est fidèle !</em></footer></section>');
