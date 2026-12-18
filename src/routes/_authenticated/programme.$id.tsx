@@ -9,6 +9,7 @@ import { ProgramParticipationPanel } from "@/components/programs/ProgramParticip
 import { CopyProgramLinkButton } from "@/components/programs/CopyProgramLinkButton";
 import { useCurrentRole } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { canonicalProgramFormat } from "@/lib/programLabels";
 import {
   formatDate,
   formatDateTime,
@@ -59,15 +60,6 @@ export const Route = createFileRoute("/_authenticated/programme/$id")({
   }),
   component: ProgramSheet,
 });
-const RESPONSES: ResponseStatus[] = ["available", "partial", "unavailable"];
-const RESPONSE_TEXT: Record<string, string> = {
-  available: "Accepté",
-  partial: "Accepté partiellement",
-  unavailable: "Refusé",
-  pending: "En attente",
-};
-const responseLabel = (s: string | null | undefined) =>
-  s ? (RESPONSE_TEXT[s] ?? s) : "En attente";
 const arr = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 function ProgramSheet() {
@@ -183,7 +175,6 @@ function ProgramSheet() {
   const poleName = new Map((poles.data ?? []).map((p) => [p.id, p.name]));
   const memberName = new Map((members.data?.members ?? []).map((m) => [m.id, m.full_name]));
   const programTasks = (tasks.data ?? []).filter((t) => t.program_id === id).sort((a, b) => Number((a as any).sort_order ?? 0) - Number((b as any).sort_order ?? 0) || a.created_at.localeCompare(b.created_at));
-  const assignedIds = [...new Set((program?.assignments ?? []).flatMap((a) => a.memberIds))];
   const teamLocation = (mid: string) =>
     ((program as any)?.travel_member_ids ?? []).includes(mid) ? "travel" : "onsite";
   const setTeamLocation = useMutation({
@@ -387,8 +378,8 @@ function ProgramSheet() {
         <EmptyState title="Programme introuvable" />
       </AppShell>
     );
-  const mine = member?.id ? responseOf(member.id) : null;
   // L'équipe réelle ne comprend que les affectations confirmées, jamais les simples sollicitations.
+  const participationRows = participationModes.data ?? [];
   const actualAssignments = participationRows.filter(
     (r: any) =>
       ["direct", "proposal"].includes(r.assignment_mode) &&
