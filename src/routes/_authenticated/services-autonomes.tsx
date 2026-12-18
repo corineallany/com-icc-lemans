@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentRole } from "@/hooks/useAuth";
+import { buildIccMatrixHtml } from "@/lib/planning-print";
 
 export const Route = createFileRoute("/_authenticated/services-autonomes")({ component: ServicesAutonomes });
 
@@ -243,11 +244,24 @@ function ServicesAutonomes() {
     const rows = (slots.data ?? []).map((slot: any) => ({
       day: dateKey(slot.starts_at), names: namesFor(slot.id), notes: slot.notes ?? "",
     })).sort((a: any, b: any) => a.day.localeCompare(b.day));
+    const month = calendarMonth;
+    const label = monthLabel(month);
+    const matrixRows = rows.map((row: any) => ({
+      date: prettyDate(row.day),
+      cells: [[...row.names, ...(row.notes ? ["Consignes : " + row.notes] : [])]],
+    }));
+    const html = buildIccMatrixHtml({
+      service: serviceName,
+      monthLabel: label,
+      month,
+      columns: ["Personnes affectées et consignes"],
+      rows: matrixRows,
+      documentLabel: "Planning de service autonome",
+    });
     const popup = window.open("", "_blank");
     if (!popup) { toast.error("Autorise les fenêtres pop-up pour exporter le planning."); return; }
-    const esc = (v: any) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    const body = rows.map((r: any) => "<tr><th>" + esc(prettyDate(r.day)) + "</th><td>" + esc(r.names.join(" · ") || "À pourvoir") + (r.notes ? "<div class='note'>" + esc(r.notes) + "</div>" : "") + "</td></tr>").join("");
-    popup.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Planning " + esc(serviceName) + "</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#253247;margin:0}header{background:#263c55;color:#fff;padding:18px 22px;margin-bottom:16px;border-radius:8px}header strong{font-size:10px;letter-spacing:2px;text-transform:uppercase}h1{font-size:23px;margin:7px 0 3px}header p{margin:0;color:#e3eaf1;font-size:11px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #d5dce5;padding:9px 10px;vertical-align:top}thead th{background:#e9edf3;color:#263c55;text-align:left}tbody th{width:190px;background:#f4f6f9;text-align:left;color:#43536a}tbody td{line-height:1.55}.note{margin-top:5px;color:#68758a;font-size:10px;white-space:pre-wrap}.foot{margin-top:12px;color:#778397;font-size:9px;text-align:right}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><header><strong>COM ICC LE MANS</strong><h1>" + esc(serviceName) + "</h1><p>Planning mensuel · " + esc(monthLabel(calendarMonth)) + "</p></header><table><thead><tr><th>Date</th><th>Personnes affectées et consignes</th></tr></thead><tbody>" + (body || "<tr><td colspan='2'>Aucune affectation enregistrée.</td></tr>") + "</tbody></table><div class='foot'>Document généré depuis les services autonomes COM ICC Le Mans</div><script>window.addEventListener('load',()=>setTimeout(()=>{window.focus();window.print()},250));<\\/script></body></html>");
+    popup.document.open();
+    popup.document.write(html);
     popup.document.close();
   };
 
