@@ -75,10 +75,6 @@ type Draft = {
   start_time: string;
   end_date: string;
   end_time: string;
-  response_deadline: string;
-  response_deadline_offset_value: string;
-  response_deadline_offset_unit: "hours" | "days";
-  response_deadline_anchor: "program" | "slot";
   location: string;
   status: string;
   importance: string;
@@ -86,7 +82,6 @@ type Draft = {
   recurrence: string;
   recurrence_until: string;
   recurrence_rule: RecurrenceRule & { source_program_id?: string };
-  travel_member_ids: string[];
   audience: string;
   onsite: string;
   travel: string;
@@ -95,7 +90,6 @@ type Draft = {
   general_note: string;
   poles: Record<string, PoleDraft>;
   detailed_scheduling: boolean;
-  slot_selection_mode: "organizer" | "member";
   serviceSlots: ServiceSlotDraft[];
 };
 const emptyDraft = (): Draft => ({
@@ -108,10 +102,6 @@ const emptyDraft = (): Draft => ({
   start_time: "",
   end_date: "",
   end_time: "",
-  response_deadline: "",
-  response_deadline_offset_value: "",
-  response_deadline_offset_unit: "hours",
-  response_deadline_anchor: "program",
   location: "",
   status: "unconfirmed",
   importance: "normal",
@@ -119,7 +109,6 @@ const emptyDraft = (): Draft => ({
   recurrence: "ponctuel",
   recurrence_until: "",
   recurrence_rule: {},
-  travel_member_ids: [],
   audience: "ICC",
   onsite: "",
   travel: "",
@@ -128,7 +117,6 @@ const emptyDraft = (): Draft => ({
   general_note: "",
   poles: {},
   detailed_scheduling: false,
-  slot_selection_mode: "organizer",
   serviceSlots: [],
 });
 const todayIso = () => {
@@ -301,10 +289,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       start_time: p.start_time ?? "",
       end_date: p.end_date ?? "",
       end_time: p.end_time ?? "",
-      response_deadline: (p as any).response_deadline ?? "",
-      response_deadline_offset_value: (p as any).response_deadline_offset_value == null ? "" : String((p as any).response_deadline_offset_value),
-      response_deadline_offset_unit: (p as any).response_deadline_offset_unit === "days" ? "days" : "hours",
-      response_deadline_anchor: (p as any).response_deadline_anchor === "slot" ? "slot" : "program",
       location: p.location ?? "",
       status: p.status,
       importance: p.importance ?? "normal",
@@ -312,7 +296,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       recurrence: p.recurrence ?? "ponctuel",
       recurrence_until: p.recurrence_until ?? "",
       recurrence_rule: (p.recurrence_rule as any) ?? {},
-      travel_member_ids: (p as any).travel_member_ids ?? [],
       audience: p.audience ?? "ICC",
       onsite: p.onsite ?? "",
       travel: p.travel ?? "",
@@ -321,7 +304,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       general_note: p.general_note ?? "",
       poles: map,
       detailed_scheduling: (p as any).detailed_scheduling ?? serviceSlots.length > 0,
-      slot_selection_mode: (p as any).slot_selection_mode === "recipient_choice" ? "member" : "organizer",
       serviceSlots,
     });
   }
@@ -359,13 +341,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
             v.recurrence_rule,
           );
       if (!v.start_date) throw new Error("La date du programme est obligatoire.");
-      const deadlineOffset = v.response_deadline_offset_value === "" ? null : Number(v.response_deadline_offset_value);
-      if (deadlineOffset !== null && (!Number.isInteger(deadlineOffset) || deadlineOffset < 1))
-        throw new Error("Le délai doit être un nombre entier positif d’heures ou de jours.");
-      if (deadlineOffset !== null && v.response_deadline_anchor === "slot" && !v.detailed_scheduling)
-        throw new Error("Pour calculer l’échéance avant chaque créneau, active les créneaux de service.");
-      if (v.serviceSlots.some((slot) => slot.deadline_override && (!Number.isInteger(Number(slot.response_deadline_offset_value)) || Number(slot.response_deadline_offset_value) < 1)))
-        throw new Error("Chaque délai personnalisé doit contenir un nombre entier positif d’heures ou de jours.");
       if (v.detailed_scheduling && !v.serviceSlots.length)
         throw new Error("Ajoute au moins un créneau de service.");
       if (
@@ -388,27 +363,11 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         start_time: v.start_time || null,
         end_date: v.end_date || null,
         end_time: v.end_time || null,
-        response_deadline: (() => {
-          if (deadlineOffset === null) return v.response_deadline || null;
-          const starts = v.response_deadline_anchor === "slot" && v.serviceSlots.length
-            ? v.serviceSlots.map((slot) => new Date(`${slot.service_date}T${slot.start_time || "00:00"}:00`).getTime() - deadlineOffset * (v.response_deadline_offset_unit === "days" ? 86400000 : 3600000))
-            : [new Date(`${v.start_date}T${v.start_time || "00:00"}:00`).getTime() - deadlineOffset * (v.response_deadline_offset_unit === "days" ? 86400000 : 3600000)];
-          const earliest = Math.min(...starts);
-          if (!Number.isFinite(earliest)) return null;
-          const d = new Date(earliest);
-          return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
-        })(),
-        response_deadline_offset_value: deadlineOffset,
-        response_deadline_offset_unit: deadlineOffset === null ? null : v.response_deadline_offset_unit,
-        response_deadline_anchor: deadlineOffset === null ? null : v.response_deadline_anchor,
-        response_deadline_at: (() => {
-          if (deadlineOffset === null) return null;
-          const starts = v.response_deadline_anchor === "slot" && v.serviceSlots.length
-            ? v.serviceSlots.map((slot) => new Date(`${slot.service_date}T${slot.start_time || "00:00"}:00`).getTime() - deadlineOffset * (v.response_deadline_offset_unit === "days" ? 86400000 : 3600000))
-            : [new Date(`${v.start_date}T${v.start_time || "00:00"}:00`).getTime() - deadlineOffset * (v.response_deadline_offset_unit === "days" ? 86400000 : 3600000)];
-          const earliest = Math.min(...starts);
-          return Number.isFinite(earliest) ? new Date(earliest).toISOString() : null;
-        })(),
+        response_deadline: null,
+        response_deadline_offset_value: null,
+        response_deadline_offset_unit: null,
+        response_deadline_anchor: null,
+        response_deadline_at: null,
         location: v.location.trim() || null,
         status: v.status,
         importance: v.importance,
@@ -424,7 +383,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         resource_link: v.resource_link.trim() || null,
         general_note: v.general_note.trim() || null,
         detailed_scheduling: v.detailed_scheduling,
-        slot_selection_mode: "organizer",
       };
       const table = (supabase as any).from("programs");
       if (v.id) {
@@ -508,16 +466,6 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
           actual_start_date: s.service_date,
           actual_end_date: (() => { const d = new Date(`${s.service_date}T12:00:00`); if (s.end_time <= s.start_time) d.setDate(d.getDate() + 1); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); })(),
           required_count: 1,
-          response_deadline_offset_value: s.deadline_override && s.response_deadline_offset_value !== "" ? Number(s.response_deadline_offset_value) : null,
-          response_deadline_offset_unit: s.deadline_override && s.response_deadline_offset_value !== "" ? s.response_deadline_offset_unit : null,
-          response_deadline_anchor: s.deadline_override && s.response_deadline_offset_value !== "" ? s.response_deadline_anchor : null,
-          response_deadline_at: (() => {
-            if (!s.deadline_override || s.response_deadline_offset_value === "") return null;
-            const anchorDate = s.response_deadline_anchor === "program" ? v.start_date : s.service_date;
-            const anchorTime = s.response_deadline_anchor === "program" ? (v.start_time || "00:00") : (s.start_time || "00:00");
-            const base = new Date(`${anchorDate}T${anchorTime}:00`).getTime();
-            return Number.isFinite(base) ? new Date(base - Number(s.response_deadline_offset_value) * (s.response_deadline_offset_unit === "days" ? 86400000 : 3600000)).toISOString() : null;
-          })(),
           position,
         }));
         const slotIns = await db
