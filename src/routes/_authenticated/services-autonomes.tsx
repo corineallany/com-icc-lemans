@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentRole } from "@/hooks/useAuth";
+import { programsQuery } from "@/lib/icc";
 import { buildIccMatrixHtml } from "@/lib/planning-print";
 
 export const Route = createFileRoute("/_authenticated/services-autonomes")({ component: ServicesAutonomes });
@@ -35,7 +36,10 @@ function ServicesAutonomes() {
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [detailDate, setDetailDate] = useState("");
   const [taskNote, setTaskNote] = useState("");
+  const [graphismeMonth, setGraphismeMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [selectedSlotId, setSelectedSlotId] = useState("");
 
+  const programs = useQuery(programsQuery);
   const models = useQuery({
     queryKey: ["autonomous-service-models"],
     queryFn: async () => {
@@ -121,7 +125,8 @@ function ServicesAutonomes() {
 
   const activeAssignmentsFor = (slotId: string) => (assignments.data ?? []).filter((a: any) => a.slot_id === slotId && a.status === "confirmed");
   const namesFor = (slotId: string) => activeAssignmentsFor(slotId).map((a: any) => allowedMembers.find((m: any) => m.auth_user_id === a.user_id)?.full_name ?? "Équipier");
-  const selectedSlot = (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === detailDate);
+  const selectedSlot = (slots.data ?? []).find((s: any) => s.id === selectedSlotId) ?? (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === detailDate);
+  const graphismeModel = (models.data ?? []).find((m: any) => m.name.toLowerCase() === "graphisme");
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["autonomous-service-periods"] });
@@ -180,6 +185,87 @@ function ServicesAutonomes() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+
+  const syncGraphisme = useMutation({
+    mutationFn: async () => {
+      if (!canManage || !graphismeModel) throw new Error("Tu n'as pas les droits pour gérer le Graphisme.");
+      if (!/^\\d{4}-\\d{2}$/.test(graphismeMonth)) throw new Error("Choisis un mois valide.");
+      const first = graphismeMonth + "-01";
+      const lastDay = dateKey(new Date(Number(graphismeMonth.slice(0, 4)), Number(graphismeMonth.slice(5, 7)), 0));
+      let targetPeriod = (periods.data ?? []).find((p: any) => p.model_id === graphismeModel.id && monthKey(p.planning_month ?? p.starts_on) === graphismeMonth);
+      if (!targetPeriod) {
+        const { data, error } = await (supabase as any).from("autonomous_service_periods").insert({
+          model_id: graphismeModel.id, planning_month: first, title: "Graphisme — " + monthLabel(graphismeMonth),
+          starts_on: first, ends_on: lastDay, date_config: { kind: "program_sync", month: graphismeMonth },
+          objectives: [], instructions: "Programmes synchronisés depuis le Planning général.", status: "draft", created_by: userId,
+        }).select().single();
+        if (error) throw error;
+        targetPeriod = data;
+      }
+      const periodIds = (periods.data ?? []).filter((p: any) => p.model_id === graphismeModel.id).map((p: any) => p.id);
+      if (!periodIds.includes(targetPeriod.id)) periodIds.push(targetPeriod.id);
+      const { data: oldSlots, error: slotError } = await (supabase as any).from("autonomous_service_slots").select("*").in("period_id", periodIds);
+      if (slotError) throw slotError;
+      const { data: oldAssignments, error: assignmentError } = await (supabase as any).from("autonomous_service_assignments").select("*").in("period_id", periodIds);
+      if (assignmentError) throw assignmentError;
+      const sourcePrograms = programs.data ?? [];
+      for (const p of sourcePrograms) {
+        const effectiveDate = p.start_date ?? p.postponed_new_start_date ?? null;
+        const previous = (oldSlots ?? []).find((s: any) => s.program_id === p.id && s.program_status !== "moved");
+        if (p.status === "cancelled" || p.deleted) {
+          if (previous) {
+            const { error } = await (supabase as any).from("autonomous_service_slots").update({ program_status: "cancelled" }).eq("id", previous.id);
+            if (error) throw error;
+          }
+          continue;
+        }
+        const inMonth = !!effectiveDate && effectiveDate >= first && effectiveDate <= lastDay;
+        if (!inMonth) {
+          if (previous?.period_id === targetPeriod.id && effectiveDate) {
+            const { error } = await (supabase as any).from("autonomous_service_slots").update({ program_status: "moved" }).eq("id", previous.id);
+            if (error) throw error;
+          }
+          continue;
+        }
+        const targetSlot = (oldSlots ?? []).find((s: any) => s.program_id === p.id && s.period_id === targetPeriod.id);
+        if (targetSlot) {
+          const { error } = await (supabase as any).from("autonomous_service_slots").update({
+            label: p.title, starts_at: new Date(effectiveDate + "T12:00:00").toISOString(),
+            ends_at: new Date(effectiveDate + "T12:00:00").toISOString(), program_status: "active",
+          }).eq("id", targetSlot.id);
+          if (error) throw error;
+        } else {
+          const { data: newSlot, error } = await (supabase as any).from("autonomous_service_slots").insert({
+            period_id: targetPeriod.id, label: p.title, starts_at: new Date(effectiveDate + "T12:00:00").toISOString(),
+            ends_at: new Date(effectiveDate + "T12:00:00").toISOString(), people_needed: 1,
+            sort_order: (oldSlots ?? []).length, notes: previous?.notes ?? "", role_label: "Programme du Planning",
+            program_id: p.id, program_status: "active",
+          }).select().single();
+          if (error) throw error;
+          if (previous) {
+            const copied = (oldAssignments ?? []).filter((a: any) => a.slot_id === previous.id && a.status === "confirmed");
+            if (copied.length) {
+              const { error: copyError } = await (supabase as any).from("autonomous_service_assignments").insert(copied.map((a: any) => ({
+                period_id: targetPeriod.id, slot_id: newSlot.id, user_id: a.user_id, assignment_source: "direct",
+                status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString(),
+              })));
+              if (copyError) throw copyError;
+            }
+            const { error: movedError } = await (supabase as any).from("autonomous_service_slots").update({ program_status: "moved" }).eq("id", previous.id);
+            if (movedError) throw movedError;
+          }
+        }
+      }
+      return targetPeriod;
+    },
+    onSuccess: (period: any) => {
+      setActivePeriodId(period.id); setServiceId(graphismeModel.id); setMonth(graphismeMonth);
+      setView("graphisme"); invalidate();
+      toast.success("Planning Graphisme synchronisé avec les programmes du mois.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const saveDay = useMutation({
     mutationFn: async () => {
       if (!canManage || !activePeriod || !detailDate) throw new Error("Modification non autorisée ou date manquante.");
@@ -231,7 +317,7 @@ function ServicesAutonomes() {
     setView("day");
   };
 
-  const calendarMonth = view === "calendar" && activePeriod ? monthKey(activePeriod.planning_month ?? activePeriod.starts_on) : month;
+  const calendarMonth = (view === "calendar" || view === "graphisme") && activePeriod ? monthKey(activePeriod.planning_month ?? activePeriod.starts_on) : month;
   const daysCount = new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate();
   const firstOffset = (new Date(calendarMonth + "-01T12:00:00").getDay() + 6) % 7;
   const calendarDays = [...Array(firstOffset).fill(null), ...Array.from({ length: daysCount }, (_, i) => {
@@ -239,6 +325,35 @@ function ServicesAutonomes() {
     return calendarMonth + "-" + String(d).padStart(2, "0");
   })];
   const serviceName = (models.data ?? []).find((m: any) => m.id === (activePeriod?.model_id || serviceId))?.name ?? "Service";
+
+
+  const openGraphismeSlot = (slot: any) => {
+    setSelectedSlotId(slot.id); setDetailDate(dateKey(slot.starts_at)); setTaskNote(slot.notes ?? "");
+    setSelectedPeople(activeAssignmentsFor(slot.id).map((a: any) => a.user_id)); setView("day");
+  };
+  const printGraphisme = () => {
+    const graphSlots = (slots.data ?? []).filter((slot: any) => !!slot.program_id).sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
+    const programsById = new Map((programs.data ?? []).map((p: any) => [String(p.id), p]));
+    const columns = [...new Set(graphSlots.map((s: any) => s.program_id))].map((id: string) => ({
+      id, title: (programsById.get(String(id)) as any)?.title ?? graphSlots.find((s: any) => s.program_id === id)?.label ?? "Programme",
+    }));
+    const dates = [...new Set(graphSlots.map((s: any) => dateKey(s.starts_at)))].sort();
+    const rows = dates.map(day => ({
+      date: prettyDate(day),
+      cells: columns.map(col => {
+        const slot = graphSlots.find((s: any) => s.program_id === col.id && dateKey(s.starts_at) === day);
+        if (!slot) return [];
+        if (slot.program_status === "cancelled") return ["ANNULÉ"];
+        if (slot.program_status === "moved") return ["REPORTÉ"];
+        return [...namesFor(slot.id), ...(slot.notes ? ["Consignes : " + slot.notes] : [])];
+      }),
+    }));
+    if (!columns.length) { toast.info("Aucun programme synchronisé pour ce mois."); return; }
+    const html = buildIccMatrixHtml({ service: "Graphisme", monthLabel: monthLabel(calendarMonth), month: calendarMonth, columns: columns.map(c => c.title), rows, documentLabel: "Planning Graphisme" });
+    const popup = window.open("", "_blank");
+    if (!popup) { toast.error("Autorise les fenêtres pop-up pour exporter le planning."); return; }
+    popup.document.open(); popup.document.write(html); popup.document.close();
+  };
 
   const printPlanning = () => {
     const rows = (slots.data ?? []).map((slot: any) => ({
@@ -267,7 +382,7 @@ function ServicesAutonomes() {
 
   return <AppShell title="Services autonomes" subtitle="Les plannings mensuels de chaque service, simplement.">
     {view === "home" && <div className="space-y-5">
-      {canManage && <Button onClick={() => setView("create")} className="w-full sm:w-auto">+ Nouveau planning</Button>}
+      {canManage && <div className="flex flex-wrap gap-2"><Button onClick={() => { setGraphismeMonth(new Date().toISOString().slice(0, 7)); setView("graphisme"); }} className="w-full sm:w-auto">Planning Graphisme</Button><Button variant="outline" onClick={() => setView("create")} className="w-full sm:w-auto">+ Nouveau planning</Button></div>}
       <Card><CardHeader><CardTitle>Planning</CardTitle></CardHeader><CardContent className="space-y-2">
         {periodsByMonth.length === 0 ? <EmptyState title="Aucun planning créé" description="Les mois avec des plannings apparaîtront ici."/> :
           periodsByMonth.map(([monthKeyValue, monthPeriods]) => <button key={monthKeyValue} onClick={() => { setSelectedMonth(monthKeyValue); setView("month"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
@@ -281,6 +396,18 @@ function ServicesAutonomes() {
         {(periodsByMonth.find(([key]) => key === selectedMonth)?.[1] ?? []).map((p: any) => <button key={p.id} onClick={() => { setActivePeriodId(p.id); setServiceId(p.model_id); setMonth(selectedMonth); setView("calendar"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
           <b>{(models.data ?? []).find((m: any) => m.id === p.model_id)?.name ?? "Service"}</b><span className="text-sm text-primary">Ouvrir →</span>
         </button>)}
+      </CardContent></Card>
+    </div>}
+
+
+    {view === "graphisme" && <div className="space-y-4">
+      <Button variant="ghost" onClick={() => setView("home")}>← Services autonomes</Button>
+      <Card><CardHeader><CardTitle>Planning Graphisme</CardTitle><p className="text-sm text-muted-foreground">Les programmes du Planning général sont récupérés automatiquement. Les affectations et consignes sont conservées lors des reports.</p></CardHeader><CardContent className="space-y-4">
+        <div className="flex flex-wrap items-end gap-2"><div className="min-w-40 flex-1"><Label>Mois à organiser</Label><Input type="month" value={graphismeMonth} onChange={e => setGraphismeMonth(e.target.value)}/></div><Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => syncGraphisme.mutate()}>{syncGraphisme.isPending ? "Synchronisation…" : "Actualiser depuis Planning"}</Button></div>
+        {activePeriod && serviceId === graphismeModel?.id && monthKey(activePeriod.planning_month ?? activePeriod.starts_on) === graphismeMonth ? <>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><b className="capitalize">{monthLabel(graphismeMonth)}</b><p className="text-xs text-muted-foreground">{(slots.data ?? []).filter((s: any) => s.program_id && s.program_status === "active").length} programme(s) à traiter</p></div><Button variant="outline" onClick={printGraphisme}>Exporter le PDF ICC</Button></div>
+          <div className="space-y-2">{(slots.data ?? []).filter((s: any) => !!s.program_id).sort((a: any,b: any) => a.starts_at.localeCompare(b.starts_at)).map((slot: any) => <button key={slot.id} onClick={() => openGraphismeSlot(slot)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted/40"><div className="min-w-0 flex-1"><b className="block">{slot.label}</b><span className="text-xs text-muted-foreground">{prettyDate(dateKey(slot.starts_at))}</span>{slot.notes ? <span className="mt-1 block truncate text-xs text-muted-foreground">{slot.notes}</span> : null}</div><div className="flex flex-wrap items-center gap-2">{namesFor(slot.id).map((name: string) => <span key={name} className="rounded-full bg-primary/10 px-2 py-1 text-xs">{name}</span>)}<span className={"rounded-full px-2 py-1 text-xs " + (slot.program_status === "cancelled" ? "bg-red-100 text-red-800" : slot.program_status === "moved" ? "bg-blue-100 text-blue-800" : "bg-green-100 text-green-800")}>{slot.program_status === "cancelled" ? "Annulé" : slot.program_status === "moved" ? "Reporté" : namesFor(slot.id).length ? "Attribué" : "À attribuer"}</span></div></button>)}{!(slots.data ?? []).some((s: any) => s.program_id) && <EmptyState title="Aucun programme synchronisé" description="Actualise le planning pour récupérer les programmes du mois."/>}</div>
+        </> : <EmptyState title="Choisis le mois puis actualise" description="Les programmes seront importés depuis le Planning général, sans ressaisie."/>}
       </CardContent></Card>
     </div>}
 
@@ -318,11 +445,11 @@ function ServicesAutonomes() {
     </div>}
 
     {view === "day" && activePeriod && <div className="space-y-4">
-      <Button variant="ghost" onClick={() => setView("calendar")}>← Retour au calendrier</Button>
-      <Card><CardHeader><CardTitle>{prettyDate(detailDate)}</CardTitle><p className="text-sm text-muted-foreground">{serviceName}</p></CardHeader><CardContent className="space-y-4">
+      <Button variant="ghost" onClick={() => setView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>← Retour au calendrier</Button>
+      <Card><CardHeader><CardTitle>{selectedSlot?.program_id ? selectedSlot.label : prettyDate(detailDate)}</CardTitle><p className="text-sm text-muted-foreground">{selectedSlot?.program_id ? prettyDate(detailDate) + " · Graphisme" : serviceName}</p></CardHeader><CardContent className="space-y-4">
         <div><Label>Personnes de service</Label><div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}</label>)}</div></div>
         <div><Label>Consignes et tâches à effectuer</Label><Textarea value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Décris précisément ce que la ou les personnes doivent faire…" rows={4}/></div>
-        <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => setView("calendar")}>Annuler</Button></div>
+        <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => setView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>Annuler</Button></div>
         <div className="border-t pt-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Historique des modifications</h3><p className="text-xs text-muted-foreground">Les anciennes affectations restent conservées, même après retrait.</p></div><span className="text-xs text-muted-foreground">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length} action(s)</span></div>
           {(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length === 0 ? <p className="text-sm text-muted-foreground">Aucune modification enregistrée pour cette date.</p> :
