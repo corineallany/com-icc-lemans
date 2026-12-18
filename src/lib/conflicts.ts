@@ -32,7 +32,7 @@ const SEVERITY: Record<ConflictKind, Conflict["severity"]> = {
 export const CONFLICT_LABEL: Record<ConflictKind, string> = {
   overlap: "Chevauchement",
   unavailable: "Indisponibilité déclarée",
-  absence: "Absence planifiée",
+  absence: "Indisponibilité",
   no_pole: "Aucun pôle affecté",
   no_member: "Pôle sans équipier",
 };
@@ -105,28 +105,30 @@ export function detectConflicts(
 
     // 3. Indisponibilités qui chevauchent réellement le créneau du programme.
     if (p.start_date) {
-      const start = new Date(`${p.start_date}T${p.start_time ?? "00:00"}:00`).getTime();
-      const endTime = p.end_time && p.end_time > (p.start_time ?? "00:00")
-        ? p.end_time
-        : p.start_time ? `${String(Number(p.start_time.slice(0, 2)) + 2).padStart(2, "0")}:${p.start_time.slice(3, 5)}` : "23:59";
-      const end = new Date(`${p.start_date}T${endTime}:00`).getTime();
-      for (const a of availability) {
-        if (!assigned.includes(a.member_id)) continue;
-        if (a.status === "refused") continue;
-        const from = new Date(a.starts_at).getTime();
-        const to = new Date(a.ends_at).getTime();
-        if (start >= to || from >= end) continue;
-        out.push({
-          id: `absence-${p.id}-${a.id}`,
-          kind: "absence",
-          severity: SEVERITY.absence,
-          programId: p.id,
-          programTitle: p.title,
-          date: p.start_date,
-          message: `${nameOf.get(a.member_id) ?? a.member_id} est indisponible sur ce créneau${
-            a.note ? ` (${a.note})` : ""
-          }.`,
-        });
+      const window = slot(p);
+      if (window) {
+        const start = new Date(`${p.start_date}T00:00:00`);
+        start.setMinutes(window.start);
+        const end = new Date(`${p.start_date}T00:00:00`);
+        end.setMinutes(window.end);
+        for (const a of availability) {
+          if (!assigned.includes(a.member_id)) continue;
+          if (a.status === "refused") continue;
+          const from = new Date(a.starts_at).getTime();
+          const to = new Date(a.ends_at).getTime();
+          if (start.getTime() >= to || from >= end.getTime()) continue;
+          out.push({
+            id: `absence-${p.id}-${a.id}`,
+            kind: "absence",
+            severity: SEVERITY.absence,
+            programId: p.id,
+            programTitle: p.title,
+            date: p.start_date,
+            message: `${nameOf.get(a.member_id) ?? a.member_id} est indisponible sur ce créneau${
+              a.note ? ` (${a.note})` : ""
+            }.`,
+          });
+        }
       }
     }
 
