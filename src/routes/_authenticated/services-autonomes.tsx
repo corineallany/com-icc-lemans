@@ -210,7 +210,7 @@ function ServicesAutonomes() {
       if (assignmentError) throw assignmentError;
       const sourcePrograms = programs.data ?? [];
       for (const p of sourcePrograms) {
-        const effectiveDate = p.start_date ?? p.postponed_new_start_date ?? null;
+        const effectiveDate = p.status === "postponed" ? (p.postponed_new_start_date ?? p.start_date ?? null) : (p.start_date ?? null);
         const previous = (oldSlots ?? []).find((s: any) => s.program_id === p.id && s.program_status !== "moved");
         if (p.status === "cancelled" || p.deleted) {
           if (previous) {
@@ -344,7 +344,7 @@ function ServicesAutonomes() {
         const slot = graphSlots.find((s: any) => s.program_id === col.id && dateKey(s.starts_at) === day);
         if (!slot) return [];
         if (slot.program_status === "cancelled") return ["ANNULÉ"];
-        if (slot.program_status === "moved") return ["REPORTÉ"];
+        if (slot.program_status === "moved") return [...namesFor(slot.id), "REPORTÉ"];
         return [...namesFor(slot.id), ...(slot.notes ? ["Consignes : " + slot.notes] : [])];
       }),
     }));
@@ -382,7 +382,7 @@ function ServicesAutonomes() {
 
   return <AppShell title="Services autonomes" subtitle="Les plannings mensuels de chaque service, simplement.">
     {view === "home" && <div className="space-y-5">
-      {canManage && <div className="flex flex-wrap gap-2"><Button onClick={() => { setGraphismeMonth(new Date().toISOString().slice(0, 7)); setView("graphisme"); }} className="w-full sm:w-auto">Planning Graphisme</Button><Button variant="outline" onClick={() => setView("create")} className="w-full sm:w-auto">+ Nouveau planning</Button></div>}
+      {<div className="flex flex-wrap gap-2">{graphismeModel && <Button onClick={() => { const current = new Date().toISOString().slice(0, 7); setGraphismeMonth(current); const existing = (periods.data ?? []).find((p: any) => p.model_id === graphismeModel.id && monthKey(p.planning_month ?? p.starts_on) === current); setActivePeriodId(existing?.id ?? ""); setServiceId(graphismeModel.id); setView("graphisme"); }} className="w-full sm:w-auto">Planning Graphisme</Button>}{canManage && <Button variant="outline" onClick={() => setView("create")} className="w-full sm:w-auto">+ Nouveau planning</Button>}</div>}
       <Card><CardHeader><CardTitle>Planning</CardTitle></CardHeader><CardContent className="space-y-2">
         {periodsByMonth.length === 0 ? <EmptyState title="Aucun planning créé" description="Les mois avec des plannings apparaîtront ici."/> :
           periodsByMonth.map(([monthKeyValue, monthPeriods]) => <button key={monthKeyValue} onClick={() => { setSelectedMonth(monthKeyValue); setView("month"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
@@ -406,7 +406,7 @@ function ServicesAutonomes() {
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-40 flex-1"><Label>Mois à organiser</Label><Input type="month" value={graphismeMonth} onChange={e => setGraphismeMonth(e.target.value)}/></div><Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => syncGraphisme.mutate()}>{syncGraphisme.isPending ? "Synchronisation…" : "Actualiser depuis Planning"}</Button></div>
         {activePeriod && serviceId === graphismeModel?.id && monthKey(activePeriod.planning_month ?? activePeriod.starts_on) === graphismeMonth ? <>
           <div className="flex flex-wrap items-center justify-between gap-2"><div><b className="capitalize">{monthLabel(graphismeMonth)}</b><p className="text-xs text-muted-foreground">{(slots.data ?? []).filter((s: any) => s.program_id && s.program_status === "active").length} programme(s) à traiter</p></div><Button variant="outline" onClick={printGraphisme}>Exporter le PDF ICC</Button></div>
-          <div className="space-y-2">{(slots.data ?? []).filter((s: any) => !!s.program_id).sort((a: any,b: any) => a.starts_at.localeCompare(b.starts_at)).map((slot: any) => <button key={slot.id} onClick={() => openGraphismeSlot(slot)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted/40"><div className="min-w-0 flex-1"><b className="block">{slot.label}</b><span className="text-xs text-muted-foreground">{prettyDate(dateKey(slot.starts_at))}</span>{slot.notes ? <span className="mt-1 block truncate text-xs text-muted-foreground">{slot.notes}</span> : null}</div><div className="flex flex-wrap items-center gap-2">{namesFor(slot.id).map((name: string) => <span key={name} className="rounded-full bg-primary/10 px-2 py-1 text-xs">{name}</span>)}<span className={"rounded-full px-2 py-1 text-xs " + (slot.program_status === "cancelled" ? "bg-red-100 text-red-800" : slot.program_status === "moved" ? "bg-blue-100 text-blue-800" : "bg-green-100 text-green-800")}>{slot.program_status === "cancelled" ? "Annulé" : slot.program_status === "moved" ? "Reporté" : namesFor(slot.id).length ? "Attribué" : "À attribuer"}</span></div></button>)}{!(slots.data ?? []).some((s: any) => s.program_id) && <EmptyState title="Aucun programme synchronisé" description="Actualise le planning pour récupérer les programmes du mois."/>}</div>
+          <div className="space-y-2">{(slots.data ?? []).filter((s: any) => !!s.program_id).sort((a: any,b: any) => a.starts_at.localeCompare(b.starts_at)).map((slot: any) => <button key={slot.id} onClick={() => openGraphismeSlot(slot)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted/40"><div className="min-w-0 flex-1"><b className="block">{slot.label}</b><span className="text-xs text-muted-foreground">{prettyDate(dateKey(slot.starts_at))}</span>{slot.notes ? <span className="mt-1 block truncate text-xs text-muted-foreground">{slot.notes}</span> : null}</div><div className="flex flex-wrap items-center gap-2">{namesFor(slot.id).map((name: string) => <span key={name} className="rounded-full bg-primary/10 px-2 py-1 text-xs">{name}</span>)}<span className={"rounded-full px-2 py-1 text-xs " + (slot.program_status === "cancelled" ? "bg-red-100 text-red-800" : slot.program_status === "moved" ? "bg-blue-100 text-blue-800" : "bg-green-100 text-green-800")}>{slot.program_status === "cancelled" ? "Annulé" : slot.program_status === "moved" ? "Reporté" : slot.program_status === "removed" ? "Retiré" : namesFor(slot.id).length ? "Attribué" : "À attribuer"}</span></div></button>)}{!(slots.data ?? []).some((s: any) => s.program_id) && <EmptyState title="Aucun programme synchronisé" description="Actualise le planning pour récupérer les programmes du mois."/>}</div>
         </> : <EmptyState title="Choisis le mois puis actualise" description="Les programmes seront importés depuis le Planning général, sans ressaisie."/>}
       </CardContent></Card>
     </div>}
