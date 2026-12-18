@@ -80,7 +80,7 @@ type Draft = {
 };
 const EMPTY: Draft = {
   id: null,
-  schedule: { frequency: "ponctuel", start: "", until: "", start_time: "", end_time: "", rule: {} },
+  schedule: { frequency: "hebdo", start: "", until: "", start_time: "", end_time: "", rule: {} },
   name: "",
   description: "",
   program_type: "",
@@ -139,15 +139,12 @@ function Modeles() {
     mutationFn: async (v: Draft) => {
       const name = v.name.trim();
       if (!name) throw new Error("Le nom du modèle est obligatoire.");
-      const dates =
-        v.schedule.frequency !== "ponctuel"
-          ? recurrenceDates(
-              v.schedule.start,
-              v.schedule.until,
-              v.schedule.frequency,
-              v.schedule.rule,
-            )
-          : [];
+      const dates = recurrenceDates(
+        v.schedule.start,
+        v.schedule.until,
+        v.schedule.frequency,
+        v.schedule.rule,
+      );
       const modelId = v.id ?? newId("mdl");
       const rich = parseTasks(v.checklist, activePoles);
       const allowed = await (supabase as any).rpc("can_manage_program_model", { p_poles: v.poles });
@@ -264,7 +261,7 @@ function Modeles() {
       const dates = recurrenceDates(
         generation.start,
         generation.until,
-        schedule.frequency ?? "ponctuel",
+        schedule.frequency ?? "hebdo",
         schedule.rule ?? {},
       );
       const { data, error } = await (supabase as any).rpc("generate_model_programs", {
@@ -413,7 +410,7 @@ function Modeles() {
               <Field label="Première date">
                 <Input type="date" value={generation.start} onChange={(e) => setGeneration({ ...generation, start: e.target.value })} />
               </Field>
-              {((generation.model as any).schedule?.frequency ?? "ponctuel") !== "ponctuel" ? (
+              {true ? (
                 <Field label="Répéter jusqu’au">
                   <Input type="date" min={generation.start} value={generation.until} onChange={(e) => setGeneration({ ...generation, until: e.target.value })} />
                 </Field>
@@ -443,7 +440,7 @@ function Modeles() {
                     value={draft.schedule.frequency}
                     onChange={(e) => setDraft({ ...draft, schedule: { ...draft.schedule, frequency: e.target.value } })}
                   >
-                    {PROGRAM_RECURRENCE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    {PROGRAM_RECURRENCE_OPTIONS.filter(([v]) => v !== "ponctuel").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </Field>
                 <Field label="Première date">
