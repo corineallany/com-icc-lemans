@@ -9,7 +9,7 @@ export type AvailabilityRow = {
   status?: string | null;
 };
 
-export type ConflictKind = "overlap" | "unavailable" | "absence" | "no_pole" | "no_member" | "pending";
+export type ConflictKind = "overlap" | "unavailable" | "absence" | "no_pole" | "no_member";
 
 export type Conflict = {
   id: string;
@@ -27,7 +27,6 @@ const SEVERITY: Record<ConflictKind, Conflict["severity"]> = {
   absence: "high",
   no_pole: "medium",
   no_member: "medium",
-  pending: "low",
 };
 
 export const CONFLICT_LABEL: Record<ConflictKind, string> = {
@@ -36,7 +35,6 @@ export const CONFLICT_LABEL: Record<ConflictKind, string> = {
   absence: "Absence planifiée",
   no_pole: "Aucun pôle affecté",
   no_member: "Pôle sans équipier",
-  pending: "Réponses en attente",
 };
 
 function minutes(time: string | null): number | null {
@@ -105,23 +103,6 @@ export function detectConflicts(
   for (const p of active) {
     const assigned = memberIdsOf(p);
 
-    // 2. Réponses négatives d'équipiers affectés.
-    for (const r of p.responses) {
-      if (r.status === "unavailable" && assigned.includes(r.member_id)) {
-        out.push({
-          id: `unavailable-${p.id}-${r.member_id}`,
-          kind: "unavailable",
-          severity: SEVERITY.unavailable,
-          programId: p.id,
-          programTitle: p.title,
-          date: p.start_date,
-          message: `${nameOf.get(r.member_id) ?? r.member_id} s'est déclaré indisponible${
-            r.reason ? ` (${r.reason})` : ""
-          } mais reste affecté.`,
-        });
-      }
-    }
-
     // 3. Absences planifiées couvrant la date du programme.
     if (p.start_date) {
       const day = new Date(`${p.start_date}T12:00:00`).getTime();
@@ -171,20 +152,7 @@ export function detectConflicts(
       }
     }
 
-    // 5. Réponses manquantes.
-    const answered = new Set(p.responses.filter((r) => r.status !== "pending").map((r) => r.member_id));
-    const waiting = assigned.filter((id) => !answered.has(id));
-    if (waiting.length > 0) {
-      out.push({
-        id: `pending-${p.id}`,
-        kind: "pending",
-        severity: SEVERITY.pending,
-        programId: p.id,
-        programTitle: p.title,
-        date: p.start_date,
-        message: `${waiting.length} équipier(s) n'ont pas encore répondu.`,
-      });
-    }
+
   }
 
   const rank = { high: 0, medium: 1, low: 2 } as const;
