@@ -133,7 +133,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
   });
   if (assignmentRows.isLoading || memberships.isLoading) return <p className="text-sm text-muted-foreground">Chargement des équipes…</p>;
   const rows = assignmentRows.data ?? [];
-  const activeRows = rows.filter((r: any) => !["covered", "withdrawn", "refused"].includes(r.process_status));
+  const activeRows = rows.filter((r: any) => ["direct", "proposal"].includes(r.assignment_mode) && !["covered", "withdrawn", "refused"].includes(r.process_status));
   const q = search.trim().toLocaleLowerCase("fr");
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
