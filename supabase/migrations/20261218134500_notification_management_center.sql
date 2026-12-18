@@ -13,8 +13,7 @@ AS $function$
       AND NOT m.deleted
       AND m.status = 'active'
   );
-$function$
-
+$function$;
 REVOKE ALL ON FUNCTION icc_private.is_notification_manager() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION icc_private.is_notification_manager() TO authenticated;
 GRANT USAGE ON SCHEMA icc_private TO authenticated;
@@ -32,9 +31,6 @@ CREATE POLICY notification_event_settings_read ON public.notification_event_sett
 DROP POLICY IF EXISTS notification_event_settings_manage ON public.notification_event_settings;
 CREATE POLICY notification_event_settings_manage ON public.notification_event_settings FOR ALL TO authenticated USING((SELECT icc_private.is_notification_manager())) WITH CHECK((SELECT icc_private.is_notification_manager()));
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.notification_event_settings TO authenticated;
-GRANT USAGE ON SCHEMA icc_private TO authenticated;
-REVOKE ALL ON FUNCTION icc_private.is_notification_manager() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION icc_private.is_notification_manager() TO authenticated;
 INSERT INTO public.notification_event_settings(event_type,label,title_template,body_template,offset_minutes) VALUES
 ('programme_affectation','Affectation à un programme','Tu es programmé(e) · {pole}','Hey {prenom}, tu es programmé(e) au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !',NULL),
 ('programme_retrait','Retrait d’un programme','Modification de ton équipe','Bonjour {prenom}, ton affectation au pôle {pole} pour « {programme} » a été retirée.',NULL),
@@ -93,6 +89,12 @@ VALUES
 ('autonomous_service_assignment','Affectation à un service autonome','Nouvelle affectation à un service autonome','Hey {prenom}, tu as une nouvelle affectation à un service autonome. {message}')
 ON CONFLICT(event_type) DO UPDATE SET label=EXCLUDED.label,title_template=EXCLUDED.title_template,body_template=EXCLUDED.body_template;
 
+INSERT INTO public.notification_event_settings(event_type,label,title_template,body_template)
+VALUES
+('affectation_directe','Affectation directe','Tu es programmé(e) · {pole}','Hey {prenom}, tu es programmé(e) au pôle {pole} pour « {programme} » le {date}{heure_suffix}. À très vite !'),
+('autonomous_service_assignment','Affectation à un service autonome','Nouvelle affectation à un service autonome','Hey {prenom}, tu as une nouvelle affectation à un service autonome. {message}')
+ON CONFLICT(event_type) DO UPDATE SET label=EXCLUDED.label,title_template=EXCLUDED.title_template,body_template=EXCLUDED.body_template;
+
 CREATE OR REPLACE FUNCTION icc_private.emit(p_members text[], p_type text, p_title text, p_body text, p_link text, p_entity text, p_id text, p_key text)
  RETURNS void
  LANGUAGE plpgsql
@@ -113,8 +115,7 @@ BEGIN
  AND NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.idempotency_key=p_key||':'||m.id)
  ON CONFLICT DO NOTHING;
 END;
-$function$
-
+$function$;
 CREATE OR REPLACE FUNCTION icc_private.personalize_program_notification()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -215,8 +216,7 @@ BEGIN
   NEW.body:=v_body_template;
   RETURN NEW;
 END;
-$function$
-
+$function$;
 CREATE OR REPLACE FUNCTION icc_private.notification_maintenance()
  RETURNS void
  LANGUAGE plpgsql
@@ -289,5 +289,4 @@ BEGIN
   PERFORM net.http_post(url:='https://fticxzuzjgeypvqrfrwk.supabase.co/functions/v1/notification-push',headers:=jsonb_build_object('Content-Type','application/json','x-notification-token',public.notification_worker_token()),body:=jsonb_build_object('notification_id',r.id),timeout_milliseconds:=10000);
  END LOOP;
  UPDATE public.notifications SET push_status='failed',push_error=coalesce(push_error,'Nombre maximal de tentatives atteint') WHERE push_status IN ('processing','retry') AND push_attempts>=5 AND push_next_attempt<=stamp;
-END; $function$
-
+END; $function$;
