@@ -37,7 +37,6 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
       return data ?? [];
     },
   });
-  const nameById = useMemo(() => new Map(members.map((m) => [m.id, m.full_name])), [members]);
   const poleById = useMemo(() => new Map(activePoles.map((p) => [p.id, p.name])), [activePoles]);
   const refresh = async () => {
     await Promise.all([
@@ -143,15 +142,23 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
     {assignments.length ? assignments.map((assignment) => {
       const poleMembers = members.filter((m) => (memberships.data ?? []).some((x: any) => x.member_id === m.id && x.pole_id === assignment.pole_id) && !m.deleted && (!q || m.full_name?.toLocaleLowerCase("fr").includes(q)));
       const assigned = activeRows.filter((r: any) => r.assignment_id === assignment.id);
-      const assignedIds = new Set(assigned.map((r: any) => r.member_id));
+      const assignedByMember = new Map(assigned.map((r: any) => [r.member_id, r]));
       return <section key={assignment.id} className="space-y-3 border-b pb-4 last:border-0">
         <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{poleById.get(assignment.pole_id) ?? "Service"}</h4><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{assigned.length} personne(s) affectée(s)</span>{isStaff ? <Button size="sm" variant="ghost" disabled={removePole.isPending} onClick={() => removePole.mutate(assignment)}>Retirer le service</Button> : null}</div></div>
-        <div className="space-y-2">
-          {assigned.length ? assigned.map((r: any) => <div key={r.id} className="flex items-center justify-between gap-3 text-sm"><span>{nameById.get(r.member_id) ?? "Membre"}</span>{isStaff ? <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>Retirer</Button> : null}</div>) : <p className="text-xs text-muted-foreground">Aucune personne affectée pour le moment.</p>}
-        </div>
         {isStaff ? <>
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une personne…" className="h-9" />
-          <div className="grid gap-1 sm:grid-cols-2">{poleMembers.map((m) => <label key={m.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50"><Checkbox checked={assignedIds.has(m.id)} disabled={assignedIds.has(m.id) || assign.isPending || m.status !== "active" || !!m.archived} onCheckedChange={(checked) => checked && assign.mutate({ assignmentId: assignment.id, memberId: m.id })} /><span className={m.status === "active" && !m.archived ? "" : "text-muted-foreground"}>{m.full_name}{m.status !== "active" || m.archived ? " · Inactif" : ""}</span></label>)}</div>
+          <div className="grid gap-1 sm:grid-cols-2">{poleMembers.map((m) => {
+            const assignedRow: any = assignedByMember.get(m.id);
+            const isAssigned = !!assignedRow;
+            const inactive = m.status !== "active" || !!m.archived;
+            return <label key={m.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50">
+              <Checkbox checked={isAssigned} disabled={assign.isPending || remove.isPending || (inactive && !isAssigned)} onCheckedChange={(checked) => {
+                if (checked && !isAssigned) assign.mutate({ assignmentId: assignment.id, memberId: m.id });
+                if (!checked && assignedRow) remove.mutate(assignedRow.id);
+              }} />
+              <span className={inactive ? "text-muted-foreground" : ""}>{m.full_name}{inactive ? " · Inactif" : ""}</span>
+            </label>;
+          })}</div>
           <Instructions assignment={assignment} onSave={(tasks) => saveInstructions.mutate({ id: assignment.id, tasks })} saving={saveInstructions.isPending} />
         </> : assignment.tasks ? <p className="text-sm text-muted-foreground">{assignment.tasks}</p> : null}
       </section>;
