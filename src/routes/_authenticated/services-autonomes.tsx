@@ -208,7 +208,8 @@ function ServicesAutonomes() {
       if (slotError) throw slotError;
       const { data: oldAssignments, error: assignmentError } = await (supabase as any).from("autonomous_service_assignments").select("*").in("period_id", periodIds);
       if (assignmentError) throw assignmentError;
-      const sourcePrograms = programs.data ?? [];
+      const sourcePrograms = (programs.data ?? []).filter((p: any) => !p.archived);
+      const currentProgramIds = new Set(sourcePrograms.map((p: any) => String(p.id)));
       for (const p of sourcePrograms) {
         const effectiveDate = p.status === "postponed" ? (p.postponed_new_start_date ?? p.start_date ?? null) : (p.start_date ?? null);
         const previous = (oldSlots ?? []).find((s: any) => s.program_id === p.id && s.program_status !== "moved");
@@ -254,6 +255,12 @@ function ServicesAutonomes() {
             const { error: movedError } = await (supabase as any).from("autonomous_service_slots").update({ program_status: "moved" }).eq("id", previous.id);
             if (movedError) throw movedError;
           }
+        }
+      }
+      for (const slot of oldSlots ?? []) {
+        if (slot.period_id === targetPeriod.id && slot.program_id && !currentProgramIds.has(String(slot.program_id))) {
+          const { error } = await (supabase as any).from("autonomous_service_slots").update({ program_status: "removed" }).eq("id", slot.id);
+          if (error) throw error;
         }
       }
       return targetPeriod;
@@ -346,6 +353,7 @@ function ServicesAutonomes() {
         if (!slot) return [];
         if (slot.program_status === "cancelled") return ["ANNULÉ"];
         if (slot.program_status === "moved") return [...namesFor(slot.id), "REPORTÉ"];
+        if (slot.program_status === "removed") return [...namesFor(slot.id), "RETIRÉ"];
         return [...namesFor(slot.id), ...(slot.notes ? ["Consignes : " + slot.notes] : [])];
       }),
     }));
