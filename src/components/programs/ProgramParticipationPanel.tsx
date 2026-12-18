@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentRole } from "@/hooks/useAuth";
+import { logAction } from "@/lib/icc";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -76,12 +77,13 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
       if (!isStaff) throw new Error("Action réservée à la direction.");
       const { error } = await (supabase as any).from("program_assignments").update({ tasks: tasks.trim() || null }).eq("id", id);
       if (error) throw error;
-      const { error: auditError } = await (supabase as any).from("audit_log").insert({
-        action: "consignes_service_modifiees", entity: "program", entity_id: programId,
-        details: { assignment_id: id, instructions: tasks.trim() || null },
-        actor_name: member?.full_name ?? null,
+      await logAction({
+        action: "consignes_service_modifiees",
+        entity: "program",
+        entityId: programId,
+        detail: (poleById.get(assignments.find((a) => a.id === id)?.pole_id ?? "") ?? "Service") + " : " + (tasks.trim() || "Consignes effacées"),
+        actorName: member?.full_name,
       });
-      if (auditError) throw auditError;
     },
     onSuccess: refresh,
     onError: (e: any) => toast.error(e.message || "Consignes non enregistrées."),
