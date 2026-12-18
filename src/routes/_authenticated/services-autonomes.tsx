@@ -40,6 +40,7 @@ function ServicesAutonomes() {
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [detailDate, setDetailDate] = useState("");
   const [taskNote, setTaskNote] = useState("");
+  const [deadlineAt, setDeadlineAt] = useState("");
   const [graphismeMonth, setGraphismeMonth] = useState(new Date().toISOString().slice(0, 7));
   const [selectedSlotId, setSelectedSlotId] = useState("");
 
@@ -244,7 +245,7 @@ function ServicesAutonomes() {
             period_id: targetPeriod.id, label: p.title, starts_at: new Date(effectiveDate + "T12:00:00").toISOString(),
             ends_at: new Date(effectiveDate + "T12:00:00").toISOString(), people_needed: 1,
             sort_order: (oldSlots ?? []).length, notes: previous?.notes ?? "", role_label: "Programme du Planning",
-            program_id: p.id, program_status: "active",
+            program_id: p.id, program_status: "active", deadline_at: previous?.deadline_at ?? null,
           }).select().single();
           if (error) throw error;
           if (previous) {
@@ -286,13 +287,13 @@ function ServicesAutonomes() {
           period_id: activePeriod.id, label: "Service",
           starts_at: new Date(detailDate + "T12:00:00").toISOString(),
           ends_at: new Date(detailDate + "T12:00:00").toISOString(),
-          people_needed: Math.max(1, selectedPeople.length), sort_order: (slots.data ?? []).length, notes: taskNote,
+          people_needed: Math.max(1, selectedPeople.length), sort_order: (slots.data ?? []).length, notes: taskNote, deadline_at: serviceName === "Graphisme" && deadlineAt ? new Date(deadlineAt).toISOString() : null,
         }).select().single();
         if (error) throw error;
         slot = data;
       } else {
         const { error } = await (supabase as any).from("autonomous_service_slots").update({
-          notes: taskNote, people_needed: Math.max(1, selectedPeople.length),
+          notes: taskNote, people_needed: Math.max(1, selectedPeople.length), deadline_at: serviceName === "Graphisme" ? (deadlineAt ? new Date(deadlineAt).toISOString() : null) : null,
         }).eq("id", slot.id);
         if (error) throw error;
       }
@@ -325,6 +326,7 @@ function ServicesAutonomes() {
     setDetailDate(day);
     const slot = (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === day);
     setTaskNote(slot?.notes ?? "");
+    setDeadlineAt(slot?.deadline_at ? new Date(new Date(slot.deadline_at).getTime()-new Date(slot.deadline_at).getTimezoneOffset()*60000).toISOString().slice(0,16) : "");
     setSelectedPeople(slot ? activeAssignmentsFor(slot.id).map((a: any) => a.user_id) : []);
     navigateView("day");
   };
@@ -341,7 +343,7 @@ function ServicesAutonomes() {
 
   const openGraphismeSlot = (slot: any) => {
     setSelectedSlotId(slot.id); setDetailDate(dateKey(slot.starts_at)); setTaskNote(slot.notes ?? "");
-    setSelectedPeople(activeAssignmentsFor(slot.id).map((a: any) => a.user_id)); navigateView("day");
+    setSelectedPeople(activeAssignmentsFor(slot.id).map((a: any) => a.user_id)); setDeadlineAt(slot.deadline_at ? new Date(new Date(slot.deadline_at).getTime()-new Date(slot.deadline_at).getTimezoneOffset()*60000).toISOString().slice(0,16) : ""); navigateView("day");
   };
   const printGraphisme = () => {
     const graphSlots = (slots.data ?? []).filter((slot: any) => !!slot.program_id).sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
@@ -419,7 +421,7 @@ function ServicesAutonomes() {
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-40 flex-1"><Label>Mois à organiser</Label><Input type="month" value={graphismeMonth} onChange={e => { const value = e.target.value; setGraphismeMonth(value); const existing = (periods.data ?? []).find((p: any) => p.model_id === graphismeModel?.id && monthKey(p.planning_month ?? p.starts_on) === value); setActivePeriodId(existing?.id ?? ""); if (graphismeModel) setServiceId(graphismeModel.id); }}/></div><Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => syncGraphisme.mutate()}>{syncGraphisme.isPending ? "Synchronisation…" : "Actualiser depuis Planning"}</Button></div>
         {activePeriod && serviceId === graphismeModel?.id && monthKey(activePeriod.planning_month ?? activePeriod.starts_on) === graphismeMonth ? <>
           <div className="flex flex-wrap items-center justify-between gap-2"><div><b className="capitalize">{monthLabel(graphismeMonth)}</b><p className="text-xs text-muted-foreground">{(slots.data ?? []).filter((s: any) => s.program_id && s.program_status === "active").length} programme(s) à traiter</p></div><Button variant="outline" onClick={printGraphisme}>Exporter le PDF ICC</Button></div>
-          <div className="space-y-2">{(slots.data ?? []).filter((s: any) => !!s.program_id).sort((a: any,b: any) => a.starts_at.localeCompare(b.starts_at)).map((slot: any) => <button key={slot.id} onClick={() => openGraphismeSlot(slot)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted/40"><div className="min-w-0 flex-1"><b className="block">{slot.label}</b><span className="text-xs text-muted-foreground">{prettyDate(dateKey(slot.starts_at))}</span>{slot.notes ? <span className="mt-1 block truncate text-xs text-muted-foreground">{slot.notes}</span> : null}</div><div className="flex flex-wrap items-center gap-2">{namesFor(slot.id).map((name: string) => <span key={name} className="rounded-full bg-primary/10 px-2 py-1 text-xs">{name}</span>)}<span className={"rounded-full px-2 py-1 text-xs " + (slot.program_status === "cancelled" ? "bg-red-100 text-red-800" : slot.program_status === "moved" ? "bg-blue-100 text-blue-800" : "bg-green-100 text-green-800")}>{slot.program_status === "cancelled" ? "Annulé" : slot.program_status === "moved" ? "Reporté" : slot.program_status === "removed" ? "Retiré" : namesFor(slot.id).length ? "Attribué" : "À attribuer"}</span></div></button>)}{!(slots.data ?? []).some((s: any) => s.program_id) && <EmptyState title="Aucun programme synchronisé" description="Actualise le planning pour récupérer les programmes du mois."/>}</div>
+          <div className="space-y-2">{(slots.data ?? []).filter((s: any) => !!s.program_id).sort((a: any,b: any) => a.starts_at.localeCompare(b.starts_at)).map((slot: any) => <button key={slot.id} onClick={() => openGraphismeSlot(slot)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted/40"><div className="min-w-0 flex-1"><b className="block">{slot.label}</b><span className="text-xs text-muted-foreground">{prettyDate(dateKey(slot.starts_at))}</span>{slot.notes ? <span className="mt-1 block truncate text-xs text-muted-foreground">{slot.notes}</span> : null}{slot.deadline_at ? <span className="mt-1 block text-xs font-medium text-icc-violet">Deadline : {new Date(slot.deadline_at).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"})}</span> : null}</div><div className="flex flex-wrap items-center gap-2">{namesFor(slot.id).map((name: string) => <span key={name} className="rounded-full bg-primary/10 px-2 py-1 text-xs">{name}</span>)}<span className={"rounded-full px-2 py-1 text-xs " + (slot.program_status === "cancelled" ? "bg-red-100 text-red-800" : slot.program_status === "moved" ? "bg-blue-100 text-blue-800" : "bg-green-100 text-green-800")}>{slot.program_status === "cancelled" ? "Annulé" : slot.program_status === "moved" ? "Reporté" : slot.program_status === "removed" ? "Retiré" : namesFor(slot.id).length ? "Attribué" : "À attribuer"}</span></div></button>)}{!(slots.data ?? []).some((s: any) => s.program_id) && <EmptyState title="Aucun programme synchronisé" description="Actualise le planning pour récupérer les programmes du mois."/>}</div>
         </> : <EmptyState title="Choisis le mois puis actualise" description="Les programmes seront importés depuis le Planning général, sans ressaisie."/>}
       </CardContent></Card>
     </div>}
@@ -461,7 +463,7 @@ function ServicesAutonomes() {
       <Button variant="ghost" onClick={() => goBackView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>← Retour au calendrier</Button>
       <Card><CardHeader><CardTitle>{selectedSlot?.program_id ? selectedSlot.label : prettyDate(detailDate)}</CardTitle><p className="text-sm text-muted-foreground">{selectedSlot?.program_id ? prettyDate(detailDate) + " · Graphisme" : serviceName}</p></CardHeader><CardContent className="space-y-4">
         <div><Label>Personnes de service</Label><div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}</label>)}</div></div>
-        <div><Label>Consignes et tâches à effectuer</Label><Textarea value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Décris précisément ce que la ou les personnes doivent faire…" rows={4}/></div>
+        {serviceName === "Graphisme" && selectedSlot?.program_id ? <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3"><Label>Date limite de livraison</Label><Input type="datetime-local" value={deadlineAt} onChange={e=>setDeadlineAt(e.target.value)} className="mt-2"/><p className="mt-1 text-xs text-muted-foreground">Le rappel Graphisme sera envoyé à l’approche de cette deadline. La notification initiale, elle, renvoie directement au programme concerné.</p></div> : null}<div><Label>Consignes et tâches à effectuer</Label><Textarea value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Décris précisément ce que la ou les personnes doivent faire…" rows={4}/></div>
         <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => closeDay(serviceName === "Graphisme" ? "graphisme" : "calendar")}>Annuler</Button></div>
         <div className="border-t pt-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Historique des modifications</h3><p className="text-xs text-muted-foreground">Les anciennes affectations restent conservées, même après retrait.</p></div><span className="text-xs text-muted-foreground">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length} action(s)</span></div>
