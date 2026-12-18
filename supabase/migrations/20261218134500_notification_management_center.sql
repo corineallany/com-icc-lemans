@@ -133,22 +133,7 @@ ALTER TABLE public.notification_preferences ADD COLUMN IF NOT EXISTS reminder_mi
 ALTER TABLE public.notification_preferences DROP CONSTRAINT IF EXISTS notification_preferences_reminder_minutes_before_check;
 ALTER TABLE public.notification_preferences ADD CONSTRAINT notification_preferences_reminder_minutes_before_check CHECK(reminder_minutes_before IS NULL OR reminder_minutes_before BETWEEN 5 AND 10080);
 
-CREATE OR REPLACE FUNCTION icc_private.is_notification_manager()
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.app_settings s
-    JOIN public.members m ON m.id = s.supervisor_member_id
-    WHERE s.id = 'main'
-      AND m.auth_user_id = (SELECT auth.uid())
-      AND NOT m.deleted
-      AND m.status = 'active'
-  );
-$function$
+
 
 INSERT INTO public.notification_event_settings(event_type,label,title_template,body_template)
 VALUES
