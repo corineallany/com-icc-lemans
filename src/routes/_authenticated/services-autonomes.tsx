@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AppShell, EmptyState } from "@/components/AppShell";
@@ -38,6 +38,7 @@ function ServicesAutonomes() {
   const handleSwipeEnd = (event: any) => { const start = swipeStart.current; swipeStart.current = null; if (!start) return; const touch = event.changedTouches[0]; const dx = touch.clientX - start.x, dy = touch.clientY - start.y; if (dx > 90 && Math.abs(dy) < 65) { const fallback = view === "day" ? "calendar" : view === "create" ? "home" : view === "calendar" || view === "graphisme" ? "month" : "home"; goBackView(fallback); } };
   const navigateView = (next: typeof view) => { if (next !== view) viewHistory.current.push(view); setView(next); };
   const goBackView = (fallback: typeof view) => { setView(viewHistory.current.pop() ?? fallback); };
+  useEffect(() => { let start: { x: number; y: number } | null = null; const onStart = (event: TouchEvent) => { const touch = event.touches[0]; const target = event.target as HTMLElement | null; if (touch.clientX <= 48 && !target?.closest("input,textarea,select,.overflow-x-auto")) start = { x: touch.clientX, y: touch.clientY }; else start = null; }; const onEnd = (event: TouchEvent) => { if (!start) return; const touch = event.changedTouches[0]; const dx = touch.clientX - start.x, dy = touch.clientY - start.y; start = null; if (dx >= 85 && Math.abs(dy) <= 70) { const fallback = view === "day" ? "calendar" : view === "create" ? "home" : view === "calendar" || view === "graphisme" ? "month" : "home"; goBackView(fallback); } }; window.addEventListener("touchstart", onStart, { capture: true, passive: true }); window.addEventListener("touchend", onEnd, { capture: true, passive: true }); return () => { window.removeEventListener("touchstart", onStart, true); window.removeEventListener("touchend", onEnd, true); }; }, [view]);
   const closeDay = (fallback: typeof view) => { if (viewHistory.current.at(-1) === "day") viewHistory.current.pop(); setView(fallback); };
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
