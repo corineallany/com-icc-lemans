@@ -38,6 +38,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
     },
   });
   const poleById = useMemo(() => new Map(activePoles.map((p) => [p.id, p.name])), [activePoles]);
+  const nameById = useMemo(() => new Map(members.map((m) => [m.id, m.full_name])), [members]);
   const refresh = async () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["programs"] }),
