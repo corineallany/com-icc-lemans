@@ -67,7 +67,7 @@ function ProgramSheet() {
   const focusDate = new URLSearchParams(window.location.search).get("date");
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab") ?? "infos";
-    return ["infos", "participation", "taches", "equipe", "documents", "timeline"].includes(requested) ? requested : "infos";
+    return ["infos", "participation", "taches", "equipe", "documents", "post-service", "timeline"].includes(requested) ? requested : "infos";
   });
   const { member, isStaff } = useCurrentRole();
   const qc = useQueryClient();
@@ -225,6 +225,7 @@ function ProgramSheet() {
     onError: (e: any) => toast.error(e.message || "Impossible de modifier la tâche."),
   });
   const [taskTitle, setTaskTitle] = useState("");
+  const savePostService = useMutation({ mutationFn: async () => { if (!member?.id || !actualTeamMembers.includes(member.id)) throw new Error("Seules les personnes ayant servi peuvent renseigner ce bilan."); const payload = { ...postServiceDraft, program_id: id, author_member_id: member.id, created_by: userId ?? null, updated_at: new Date().toISOString(), status: "draft" }; const existing = postService.data; const result = existing ? await (supabase as any).from("program_debriefs").update(payload).eq("id", existing.id) : await (supabase as any).from("program_debriefs").insert(payload); if (result.error) throw result.error; await logAction({ action: existing ? "post_service_modifie" : "post_service_cree", entity: "program", entityId: id, detail: "Bilan collectif du programme", actorName: member.full_name }); }, onSuccess: () => { qc.invalidateQueries({ queryKey: ["program-post-service", id] }); qc.invalidateQueries({ queryKey: ["timeline", "program", id] }); toast.success("Bilan collectif enregistré"); }, onError: (e: any) => toast.error(e.message || "Impossible d’enregistrer le bilan.") });
   const reorderProgramTask = useMutation({
     mutationFn: async ({ task, neighbor }: { task: Task; neighbor: Task }) => {
       const table = (supabase as any).from("tasks");
@@ -386,6 +387,7 @@ function ProgramSheet() {
       !["covered", "withdrawn", "refused"].includes(r.process_status),
   );
   const actualTeamMembers = [...new Set(actualAssignments.map((r: any) => r.member_id))] as string[];
+  const canEditPostService = !!member?.id && actualTeamMembers.includes(member.id);
   const hasTravel = canonicalProgramFormat(program.format).startsWith("deplacement");
   const slotById = new Map((serviceSlots.data ?? []).map((slot: any) => [slot.id, slot]));
   const slotsForAssignmentMember = (assignmentMemberId: string) =>
@@ -426,6 +428,7 @@ function ProgramSheet() {
           <TabsTrigger value="taches">Tâches / checklist</TabsTrigger>
           <TabsTrigger value="equipe">Équipe du jour</TabsTrigger>
           <TabsTrigger value="documents">Documents & notes</TabsTrigger>
+          <TabsTrigger value="post-service">Post-service</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
         </TabsList>
         <TabsContent value="infos" className="space-y-4">
@@ -650,6 +653,24 @@ function ProgramSheet() {
                 ))}
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="post-service" className="space-y-4">
+          <div className="space-y-1">
+            <h2 className="font-semibold text-icc-violet">Bilan collectif du programme</h2>
+            <p className="text-sm text-muted-foreground">Un seul bilan pour toutes les personnes et tous les services ayant participé. Une personne ayant servi peut le remplir pour l’équipe, puis le compléter ou le modifier plus tard.</p>
+          </div>
+          {postService.isLoading ? <Skeleton className="h-28" /> : (
+            <Card>
+              <CardContent className="space-y-4 pt-6">
+                <div className="space-y-1"><label className="text-sm font-medium">Ce qui s’est bien passé</label><Textarea value={postServiceDraft.went_well} onChange={(e) => setPostServiceDraft(v => ({...v, went_well:e.target.value}))} placeholder="Les points positifs à retenir…" disabled={!canEditPostService} /></div>
+                <div className="space-y-1"><label className="text-sm font-medium">Difficultés rencontrées</label><Textarea value={postServiceDraft.difficulties} onChange={(e) => setPostServiceDraft(v => ({...v, difficulties:e.target.value}))} placeholder="Les difficultés ou imprévus…" disabled={!canEditPostService} /></div>
+                <div className="space-y-1"><label className="text-sm font-medium">Améliorations à envisager</label><Textarea value={postServiceDraft.to_improve} onChange={(e) => setPostServiceDraft(v => ({...v, to_improve:e.target.value}))} placeholder="Ce que l’équipe pourrait ajuster…" disabled={!canEditPostService} /></div>
+                <div className="space-y-1"><label className="text-sm font-medium">Remarques complémentaires</label><Textarea value={postServiceDraft.summary} onChange={(e) => setPostServiceDraft(v => ({...v, summary:e.target.value}))} placeholder="Autres éléments à garder en mémoire…" disabled={!canEditPostService} /></div>
+                <div className="space-y-1"><label className="text-sm font-medium">Besoins ou points à transmettre</label><Textarea value={postServiceDraft.needs} onChange={(e) => setPostServiceDraft(v => ({...v, needs:e.target.value}))} placeholder="Un besoin ou une information utile pour la suite…" disabled={!canEditPostService} /></div>
+                {canEditPostService ? <div className="flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{postService.data ? "Bilan modifiable à tout moment." : "Aucun bilan enregistré pour le moment."}</span><Button onClick={() => savePostService.mutate()} disabled={savePostService.isPending}>{savePostService.isPending ? "Enregistrement…" : postService.data ? "Enregistrer les modifications" : "Enregistrer le bilan"}</Button></div> : <p className="text-sm text-muted-foreground">Le bilan est consultable ici. Une personne affectée ayant servi peut le compléter ou le modifier.</p>}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
         <TabsContent value="timeline">
           <Card>
