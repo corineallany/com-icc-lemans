@@ -177,8 +177,6 @@ function Modeles() {
         task_templates: rich,
         response_deadline_days:
           v.response_deadline_days === "" ? null : Math.max(0, Number(v.response_deadline_days)),
-        staffing_requirements: v.staffing,
-        assignment_rules: v.assignment_rules.trim() || null,
         notification_rules: v.notification_rules,
       };
       const table: any = supabase.from("program_models");
@@ -333,7 +331,7 @@ function Modeles() {
   return (
     <AppShell
       title="Modèles de programme"
-      subtitle="Préparez besoins humains, échéances, affectations et tâches avant la création du programme"
+      subtitle="Préparez les services à prévoir et les tâches réutilisables."
       actions={
         <>
           <Button variant="outline" size="sm" onClick={() => setArch((v) => !v)}>
@@ -356,7 +354,6 @@ function Modeles() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((m) => {
             const mm = modelAny(m);
-            const staffing = obj(mm.staffing_requirements);
             return (
               <Card key={m.id}>
                 <CardContent className="space-y-3 p-5">
@@ -371,7 +368,7 @@ function Modeles() {
                     <p className="text-sm text-muted-foreground">{m.description}</p>
                   ) : null}
                   <div>
-                    <p className="mb-1 text-xs font-semibold">Pôles mobilisés / besoins</p>
+                    <p className="mb-1 text-xs font-semibold">Services à prévoir</p>
                     <div className="flex flex-wrap gap-1">
                       {arr(m.poles).map((pid) => (
                         <Badge key={pid} variant="outline">
@@ -384,10 +381,7 @@ function Modeles() {
                   {mm.response_deadline_days != null ? (
                     <p className="text-xs"><b>Réponse :</b> J-{mm.response_deadline_days}</p>
                   ) : null}
-                  {mm.assignment_rules ? (
-                    <p className="text-xs"><b>Règle d’affectation :</b> {mm.assignment_rules}</p>
-                  ) : null}
-                  {arr(m.checklist).length ? (
+{arr(m.checklist).length ? (
                     <div>
                       <p className="mb-1 text-xs font-semibold">Tâches générées</p>
                       <ul className="space-y-1 text-xs text-muted-foreground">
@@ -525,7 +519,7 @@ function Modeles() {
               <Field label="Consignes générales du programme (tous les pôles)">
                 <Textarea value={draft.tasks} onChange={(e) => setDraft({ ...draft, tasks: e.target.value })} />
               </Field>
-              <Field label="Pôles mobilisés et besoin humain">
+              <Field label="Services à prévoir">
                 <div className="space-y-2">
                   {activePoles.map((p) => {
                     const on = draft.poles.includes(p.id);
@@ -538,20 +532,13 @@ function Modeles() {
                         >
                           {p.name}
                         </button>
-                        {on ? (
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-muted-foreground">Personnes nécessaires</span>
-                            <Input className="w-20" type="number" min="0" value={draft.staffing[p.id] ?? 0} onChange={(e) => setDraft({ ...draft, staffing: { ...draft.staffing, [p.id]: Number(e.target.value) } })} />
-                          </div>
-                        ) : null}
+
                       </div>
                     );
                   })}
                 </div>
               </Field>
-              <Field label="Règles d’affectation">
-                <Textarea rows={2} placeholder="Ex. au moins 1 référent Photo ; 1 autonome + 1 personne en formation" value={draft.assignment_rules} onChange={(e) => setDraft({ ...draft, assignment_rules: e.target.value })} />
-              </Field>
+
               <Field label="Tâches modèles enrichies par pôle">
                 <Textarea rows={7} value={draft.checklist} onChange={(e) => setDraft({ ...draft, checklist: e.target.value })} />
                 <p className="mt-1 text-xs text-muted-foreground">
