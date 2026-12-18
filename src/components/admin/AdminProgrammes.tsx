@@ -187,6 +187,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       toast.error("Impossible de charger les créneaux.");
       return;
     }
+    const dayMap = new Map((dayRes.data ?? []).map((d: any) => [d.id, d.service_date]));
     const serviceSlots: ServiceSlotDraft[] = (slotRes.data ?? []).map((s: any) => ({
       key: s.id,
       service_date: s.actual_start_date ?? dayMap.get(s.program_day_id) ?? p.start_date ?? "",
