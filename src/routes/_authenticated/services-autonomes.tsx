@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AppShell, EmptyState } from "@/components/AppShell";
@@ -31,7 +31,10 @@ function ServicesAutonomes() {
   const [selectedMonth, setSelectedMonth] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [activePeriodId, setActivePeriodId] = useState(() => new URLSearchParams(window.location.search).get("periodId") ?? "");
-  const [view, setView] = useState<"home" | "month" | "create" | "calendar" | "day">(() => new URLSearchParams(window.location.search).has("periodId") ? "calendar" : "home");
+  const [view, setView] = useState<"home" | "month" | "create" | "calendar" | "graphisme" | "day">(() => new URLSearchParams(window.location.search).has("periodId") ? "calendar" : "home");
+  const viewHistory = useRef<Array<typeof view>>([]);
+  const navigateView = (next: typeof view) => { if (next !== view) viewHistory.current.push(view); setView(next); };
+  const goBackView = (fallback: typeof view) => { setView(viewHistory.current.pop() ?? fallback); };
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [detailDate, setDetailDate] = useState("");
@@ -177,7 +180,7 @@ function ServicesAutonomes() {
     onSuccess: (period: any) => {
       toast.success("Planning créé et personnes prévenues.");
       setActivePeriodId(period.id);
-      setView("calendar");
+      navigateView("calendar");
       setSelectedDates([]);
       setSelectedPeople([]);
       invalidate();
@@ -267,7 +270,7 @@ function ServicesAutonomes() {
     },
     onSuccess: (period: any) => {
       setActivePeriodId(period.id); setServiceId(graphismeModel.id); setMonth(graphismeMonth);
-      setView("graphisme"); invalidate();
+      navigateView("graphisme"); invalidate();
       toast.success("Planning Graphisme synchronisé avec les programmes du mois.");
     },
     onError: (e: Error) => toast.error(e.message),
@@ -311,7 +314,7 @@ function ServicesAutonomes() {
     onSuccess: () => {
       toast.success("Fiche de service enregistrée.");
       invalidate();
-      setView(serviceName === "Graphisme" ? "graphisme" : "calendar");
+      navigateView(serviceName === "Graphisme" ? "graphisme" : "calendar");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -322,7 +325,7 @@ function ServicesAutonomes() {
     const slot = (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === day);
     setTaskNote(slot?.notes ?? "");
     setSelectedPeople(slot ? activeAssignmentsFor(slot.id).map((a: any) => a.user_id) : []);
-    setView("day");
+    navigateView("day");
   };
 
   const calendarMonth = (view === "calendar" || view === "graphisme") && activePeriod ? monthKey(activePeriod.planning_month ?? activePeriod.starts_on) : month;
@@ -337,7 +340,7 @@ function ServicesAutonomes() {
 
   const openGraphismeSlot = (slot: any) => {
     setSelectedSlotId(slot.id); setDetailDate(dateKey(slot.starts_at)); setTaskNote(slot.notes ?? "");
-    setSelectedPeople(activeAssignmentsFor(slot.id).map((a: any) => a.user_id)); setView("day");
+    setSelectedPeople(activeAssignmentsFor(slot.id).map((a: any) => a.user_id)); navigateView("day");
   };
   const printGraphisme = () => {
     const graphSlots = (slots.data ?? []).filter((slot: any) => !!slot.program_id).sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
@@ -391,18 +394,18 @@ function ServicesAutonomes() {
 
   return <AppShell title="Services autonomes" subtitle="Les plannings mensuels de chaque service, simplement.">
     {view === "home" && <div className="space-y-5">
-      {canManage && <div className="flex flex-wrap gap-2"><Button onClick={() => { setServiceId(""); setMonth(new Date().toISOString().slice(0, 7)); setView("create"); }} className="w-full sm:w-auto">+ Créer planning</Button></div>}
+      {canManage && <div className="flex flex-wrap gap-2"><Button onClick={() => { setServiceId(""); setMonth(new Date().toISOString().slice(0, 7)); navigateView("create"); }} className="w-full sm:w-auto">+ Créer planning</Button></div>}
       <Card><CardHeader><CardTitle>Planning</CardTitle></CardHeader><CardContent className="space-y-2">
         {periodsByMonth.length === 0 ? <EmptyState title="Aucun planning créé" description="Les mois avec des plannings apparaîtront ici."/> :
-          periodsByMonth.map(([monthKeyValue, monthPeriods]) => <button key={monthKeyValue} onClick={() => { setSelectedMonth(monthKeyValue); setView("month"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
+          periodsByMonth.map(([monthKeyValue, monthPeriods]) => <button key={monthKeyValue} onClick={() => { setSelectedMonth(monthKeyValue); navigateView("month"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
             <b className="capitalize">{monthLabel(monthKeyValue)}</b><span className="text-sm text-primary">Voir les services ({monthPeriods.length}) →</span>
           </button>)}
       </CardContent></Card>
     </div>}
     {view === "month" && <div className="space-y-4">
-      <Button variant="ghost" onClick={() => setView("home")}>← Tous les mois</Button>
+      <Button variant="ghost" onClick={() => goBackView("home")}>← Tous les mois</Button>
       <Card><CardHeader><CardTitle className="capitalize">{monthLabel(selectedMonth)}</CardTitle><p className="text-sm text-muted-foreground">Choisis le service à consulter.</p></CardHeader><CardContent className="space-y-2">
-        {(periodsByMonth.find(([key]) => key === selectedMonth)?.[1] ?? []).map((p: any) => <button key={p.id} onClick={() => { setActivePeriodId(p.id); setServiceId(p.model_id); setMonth(selectedMonth); const isGraphisme = (models.data ?? []).some((m: any) => m.id === p.model_id && m.name.toLowerCase() === "graphisme"); if (isGraphisme) { setGraphismeMonth(selectedMonth); setView("graphisme"); } else setView("calendar"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
+        {(periodsByMonth.find(([key]) => key === selectedMonth)?.[1] ?? []).map((p: any) => <button key={p.id} onClick={() => { setActivePeriodId(p.id); setServiceId(p.model_id); setMonth(selectedMonth); const isGraphisme = (models.data ?? []).some((m: any) => m.id === p.model_id && m.name.toLowerCase() === "graphisme"); if (isGraphisme) { setGraphismeMonth(selectedMonth); navigateView("graphisme"); } else navigateView("calendar"); }} className="flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left hover:bg-muted/40">
           <b>{(models.data ?? []).find((m: any) => m.id === p.model_id)?.name ?? "Service"}</b><span className="text-sm text-primary">Ouvrir →</span>
         </button>)}
       </CardContent></Card>
@@ -410,7 +413,7 @@ function ServicesAutonomes() {
 
 
     {view === "graphisme" && <div className="space-y-4">
-      <Button variant="ghost" onClick={() => setView("home")}>← Services autonomes</Button>
+      <Button variant="ghost" onClick={() => goBackView("month")}>← Services autonomes</Button>
       <Card><CardHeader><CardTitle>Planning Graphisme</CardTitle><p className="text-sm text-muted-foreground">Les programmes du Planning général sont récupérés automatiquement. Les affectations et consignes sont conservées lors des reports.</p></CardHeader><CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-2"><div className="min-w-40 flex-1"><Label>Mois à organiser</Label><Input type="month" value={graphismeMonth} onChange={e => { const value = e.target.value; setGraphismeMonth(value); const existing = (periods.data ?? []).find((p: any) => p.model_id === graphismeModel?.id && monthKey(p.planning_month ?? p.starts_on) === value); setActivePeriodId(existing?.id ?? ""); if (graphismeModel) setServiceId(graphismeModel.id); }}/></div><Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => syncGraphisme.mutate()}>{syncGraphisme.isPending ? "Synchronisation…" : "Actualiser depuis Planning"}</Button></div>
         {activePeriod && serviceId === graphismeModel?.id && monthKey(activePeriod.planning_month ?? activePeriod.starts_on) === graphismeMonth ? <>
@@ -421,11 +424,11 @@ function ServicesAutonomes() {
     </div>}
 
     {view === "create" && <div className="space-y-4">
-      <Button variant="ghost" onClick={() => setView("home")}>← Retour</Button>
+      <Button variant="ghost" onClick={() => goBackView("home")}>← Retour</Button>
       <Card><CardHeader><CardTitle>Créer un planning</CardTitle></CardHeader><CardContent className="space-y-4">
         <div><Label>Mois</Label><Input type="month" value={month} onChange={(e) => { setMonth(e.target.value); setGraphismeMonth(e.target.value); setSelectedDates([]); }}/></div>
         <div><Label>Service concerné</Label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={serviceId} onChange={(e) => { setServiceId(e.target.value); setSelectedDates([]); }}><option value="">Choisir un service…</option>{(models.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
-        {serviceId && graphismeModel?.id === serviceId ? <div className="space-y-3 rounded-lg border p-3"><p className="text-sm text-muted-foreground">Le Graphisme récupère automatiquement les programmes du Planning général pour le mois choisi. Tu pourras ensuite répartir les réalisations entre les personnes et ajouter les consignes.</p>{existingPeriod && <p className="text-sm text-muted-foreground">Un planning Graphisme existe déjà pour ce mois : l’actualisation le mettra à jour sans effacer les affectations ni les consignes.</p>}<Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => { setGraphismeMonth(month); syncGraphisme.mutate(); }}>{syncGraphisme.isPending ? "Synchronisation…" : existingPeriod ? "Actualiser le planning Graphisme" : "Créer le planning Graphisme"}</Button></div> : existingPeriod ? <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><b>Un planning existe déjà pour ce service et ce mois.</b><p className="mt-1">Tu peux l'ouvrir pour le consulter ou le modifier.</p><Button className="mt-3" onClick={() => { setActivePeriodId(existingPeriod.id); setView("calendar"); }}>Ouvrir le planning existant</Button></div> : serviceId && <>
+        {serviceId && graphismeModel?.id === serviceId ? <div className="space-y-3 rounded-lg border p-3"><p className="text-sm text-muted-foreground">Le Graphisme récupère automatiquement les programmes du Planning général pour le mois choisi. Tu pourras ensuite répartir les réalisations entre les personnes et ajouter les consignes.</p>{existingPeriod && <p className="text-sm text-muted-foreground">Un planning Graphisme existe déjà pour ce mois : l’actualisation le mettra à jour sans effacer les affectations ni les consignes.</p>}<Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => { setGraphismeMonth(month); syncGraphisme.mutate(); }}>{syncGraphisme.isPending ? "Synchronisation…" : existingPeriod ? "Actualiser le planning Graphisme" : "Créer le planning Graphisme"}</Button></div> : existingPeriod ? <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><b>Un planning existe déjà pour ce service et ce mois.</b><p className="mt-1">Tu peux l'ouvrir pour le consulter ou le modifier.</p><Button className="mt-3" onClick={() => { setActivePeriodId(existingPeriod.id); navigateView("calendar"); }}>Ouvrir le planning existant</Button></div> : serviceId && <>
           <div><div className="mb-2 flex items-center justify-between"><Label>Dates de service</Label><span className="text-xs text-muted-foreground">{selectedDates.length} date(s) sélectionnée(s)</span></div>
             <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">{["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((d) => <div key={d} className="py-2">{d}</div>)}</div>
             <div className="grid grid-cols-7 gap-1">{calendarDays.map((day: any, i: number) => day ? <button key={day} onClick={() => setSelectedDates((old) => old.includes(day) ? old.filter((x) => x !== day) : [...old, day])} className={"min-h-11 rounded-lg border text-sm " + (selectedDates.includes(day) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>{Number(day.slice(-2))}</button> : <div key={"blank" + i}/>)}</div>
@@ -437,7 +440,7 @@ function ServicesAutonomes() {
     </div>}
 
     {view === "calendar" && activePeriod && <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="ghost" onClick={() => setView("home")}>← Plannings</Button><Button variant="outline" onClick={printPlanning}>Exporter / Imprimer</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="ghost" onClick={() => goBackView("month")}>← Plannings</Button><Button variant="outline" onClick={printPlanning}>Exporter / Imprimer</Button></div>
       <Card><CardHeader><CardTitle>{serviceName}</CardTitle><p className="text-sm text-muted-foreground">{monthLabel(calendarMonth)}</p></CardHeader><CardContent>
         <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">{["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((d) => <div key={d} className="py-2">{d}</div>)}</div>
         <div className="grid grid-cols-7 gap-1">{calendarDays.map((day: any, i: number) => {
@@ -454,11 +457,11 @@ function ServicesAutonomes() {
     </div>}
 
     {view === "day" && activePeriod && <div className="space-y-4">
-      <Button variant="ghost" onClick={() => setView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>← Retour au calendrier</Button>
+      <Button variant="ghost" onClick={() => goBackView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>← Retour au calendrier</Button>
       <Card><CardHeader><CardTitle>{selectedSlot?.program_id ? selectedSlot.label : prettyDate(detailDate)}</CardTitle><p className="text-sm text-muted-foreground">{selectedSlot?.program_id ? prettyDate(detailDate) + " · Graphisme" : serviceName}</p></CardHeader><CardContent className="space-y-4">
         <div><Label>Personnes de service</Label><div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}</label>)}</div></div>
         <div><Label>Consignes et tâches à effectuer</Label><Textarea value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Décris précisément ce que la ou les personnes doivent faire…" rows={4}/></div>
-        <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => setView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>Annuler</Button></div>
+        <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => navigateView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>Annuler</Button></div>
         <div className="border-t pt-4">
           <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Historique des modifications</h3><p className="text-xs text-muted-foreground">Les anciennes affectations restent conservées, même après retrait.</p></div><span className="text-xs text-muted-foreground">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length} action(s)</span></div>
           {(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length === 0 ? <p className="text-sm text-muted-foreground">Aucune modification enregistrée pour cette date.</p> :
