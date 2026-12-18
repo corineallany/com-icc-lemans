@@ -107,14 +107,29 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
   const addPole = useMutation({
     mutationFn: async (poleId: string) => {
       if (!isStaff) throw new Error("Action réservée à la direction.");
-      if (assignments.some((a) => a.pole_id === poleId)) return;
-      const { error } = await (supabase as any).from("program_assignments").insert({
-        program_id: programId, pole_id: poleId, required_count: 1, tasks: null,
-      });
-      if (error) throw error;
+      const { data: existing, error: lookupError } = await (supabase as any).from("program_assignments").select("id,is_active").eq("program_id", programId).eq("pole_id", poleId).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existing) {
+        const { error } = await (supabase as any).from("program_assignments").update({ is_active: true }).eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any).from("program_assignments").insert({ program_id: programId, pole_id: poleId, tasks: null, is_active: true });
+        if (error) throw error;
+      }
+      await logAction({ action: "service_ajoute_programme", entity: "program", entityId: programId, detail: poleById.get(poleId) ?? "Service", actorName: member?.full_name });
     },
     onSuccess: refresh,
     onError: (e: any) => toast.error(e.message || "Impossible d’ajouter ce service."),
+  });
+  const removePole = useMutation({
+    mutationFn: async (assignment: Assignment) => {
+      if (!isStaff) throw new Error("Action réservée à la direction.");
+      const { error } = await (supabase as any).from("program_assignments").update({ is_active: false }).eq("id", assignment.id);
+      if (error) throw error;
+      await logAction({ action: "service_retire_programme", entity: "program", entityId: programId, detail: poleById.get(assignment.pole_id) ?? "Service", actorName: member?.full_name });
+    },
+    onSuccess: refresh,
+    onError: (e: any) => toast.error(e.message || "Impossible de retirer ce service."),
   });
   if (assignmentRows.isLoading || memberships.isLoading) return <p className="text-sm text-muted-foreground">Chargement des équipes…</p>;
   const rows = assignmentRows.data ?? [];
@@ -130,7 +145,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
       const assigned = activeRows.filter((r: any) => r.assignment_id === assignment.id);
       const assignedIds = new Set(assigned.map((r: any) => r.member_id));
       return <section key={assignment.id} className="space-y-3 border-b pb-4 last:border-0">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{poleById.get(assignment.pole_id) ?? "Service"}</h4><span className="text-xs text-muted-foreground">{assigned.length} personne(s) affectée(s)</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{poleById.get(assignment.pole_id) ?? "Service"}</h4><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{assigned.length} personne(s) affectée(s)</span>{isStaff ? <Button size="sm" variant="ghost" disabled={removePole.isPending} onClick={() => removePole.mutate(assignment)}>Retirer le service</Button> : null}</div></div>
         <div className="space-y-2">
           {assigned.length ? assigned.map((r: any) => <div key={r.id} className="flex items-center justify-between gap-3 text-sm"><span>{nameById.get(r.member_id) ?? "Membre"}</span>{isStaff ? <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>Retirer</Button> : null}</div>) : <p className="text-xs text-muted-foreground">Aucune personne affectée pour le moment.</p>}
         </div>
