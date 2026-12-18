@@ -379,7 +379,6 @@ function ProgramSheet() {
         <EmptyState title="Programme introuvable" />
       </AppShell>
     );
-  // L'équipe réelle ne comprend que les affectations confirmées, jamais les simples sollicitations.
   const participationRows = participationModes.data ?? [];
   const actualAssignments = participationRows.filter(
     (r: any) =>
