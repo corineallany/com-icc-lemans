@@ -27,8 +27,8 @@ function ServicesAutonomes() {
   const canManage = !!isStaff;
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [serviceId, setServiceId] = useState("");
-  const [activePeriodId, setActivePeriodId] = useState("");
-  const [view, setView] = useState<"home" | "create" | "calendar" | "day">("home");
+  const [activePeriodId, setActivePeriodId] = useState(() => new URLSearchParams(window.location.search).get("periodId") ?? "");
+  const [view, setView] = useState<"home" | "create" | "calendar" | "day">(() => new URLSearchParams(window.location.search).has("periodId") ? "calendar" : "home");
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [detailDate, setDetailDate] = useState("");
@@ -210,14 +210,14 @@ function ServicesAutonomes() {
     setView("day");
   };
 
-  const daysCount = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
-  const firstOffset = (new Date(month + "-01T12:00:00").getDay() + 6) % 7;
+  const calendarMonth = view === "calendar" && activePeriod ? monthKey(activePeriod.planning_month ?? activePeriod.starts_on) : month;
+  const daysCount = new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate();
+  const firstOffset = (new Date(calendarMonth + "-01T12:00:00").getDay() + 6) % 7;
   const calendarDays = [...Array(firstOffset).fill(null), ...Array.from({ length: daysCount }, (_, i) => {
     const d = i + 1;
-    return month + "-" + String(d).padStart(2, "0");
+    return calendarMonth + "-" + String(d).padStart(2, "0");
   })];
   const serviceName = (models.data ?? []).find((m: any) => m.id === (activePeriod?.model_id || serviceId))?.name ?? "Service";
-  const monthPeriods = (periods.data ?? []).filter((p: any) => monthKey(p.planning_month ?? p.starts_on) === month);
 
   const printPlanning = () => {
     const rows = (slots.data ?? []).map((slot: any) => ({
@@ -226,7 +226,7 @@ function ServicesAutonomes() {
     const popup = window.open("", "_blank");
     if (!popup) { toast.error("Autorise les fenêtres pop-up pour exporter le planning."); return; }
     const esc = (v: any) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    popup.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Planning " + esc(serviceName) + "</title><style>@page{size:A4 portrait;margin:14mm}body{font:13px Arial;color:#243047}h1{color:#4c0b8a;margin-bottom:4px}.sub{color:#68758a;margin-bottom:20px}.day{border:1px solid #dfe4ec;border-radius:9px;padding:12px;margin:0 0 10px;break-inside:avoid}.date{font-weight:bold;font-size:14px}.people{margin-top:7px;color:#4c0b8a;font-weight:600}.note{margin-top:6px;white-space:pre-wrap;color:#4c5565}</style></head><body><h1>COM ICC Le Mans</h1><div class='sub'>" + esc(serviceName) + " · " + esc(monthLabel(month)) + "</div>" + rows.map((r) => "<section class='day'><div class='date'>" + esc(prettyDate(r.day)) + "</div><div class='people'>" + esc(r.names.join(" · ") || "À pourvoir") + "</div>" + (r.notes ? "<div class='note'>" + esc(r.notes) + "</div>" : "") + "</section>").join("") + "<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),200));<\/script></body></html>");
+    popup.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Planning " + esc(serviceName) + "</title><style>@page{size:A4 portrait;margin:14mm}body{font:13px Arial;color:#243047}h1{color:#4c0b8a;margin-bottom:4px}.sub{color:#68758a;margin-bottom:20px}.day{border:1px solid #dfe4ec;border-radius:9px;padding:12px;margin:0 0 10px;break-inside:avoid}.date{font-weight:bold;font-size:14px}.people{margin-top:7px;color:#4c0b8a;font-weight:600}.note{margin-top:6px;white-space:pre-wrap;color:#4c5565}</style></head><body><h1>COM ICC Le Mans</h1><div class='sub'>" + esc(serviceName) + " · " + esc(monthLabel(calendarMonth)) + "</div>" + rows.map((r) => "<section class='day'><div class='date'>" + esc(prettyDate(r.day)) + "</div><div class='people'>" + esc(r.names.join(" · ") || "À pourvoir") + "</div>" + (r.notes ? "<div class='note'>" + esc(r.notes) + "</div>" : "") + "</section>").join("") + "<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),200));<\/script></body></html>");
     popup.document.close();
   };
 
@@ -259,7 +259,7 @@ function ServicesAutonomes() {
 
     {view === "calendar" && activePeriod && <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="ghost" onClick={() => setView("home")}>← Plannings</Button><Button variant="outline" onClick={printPlanning}>Exporter / Imprimer</Button></div>
-      <Card><CardHeader><CardTitle>{serviceName}</CardTitle><p className="text-sm text-muted-foreground">{monthLabel(month)}</p></CardHeader><CardContent>
+      <Card><CardHeader><CardTitle>{serviceName}</CardTitle><p className="text-sm text-muted-foreground">{monthLabel(calendarMonth)}</p></CardHeader><CardContent>
         <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">{["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((d) => <div key={d} className="py-2">{d}</div>)}</div>
         <div className="grid grid-cols-7 gap-1">{calendarDays.map((day: any, i: number) => {
           if (!day) return <div key={"blank" + i}/>;
