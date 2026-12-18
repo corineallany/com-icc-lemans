@@ -5,6 +5,7 @@ import { AppShell, EmptyState } from "@/components/AppShell";
 import { MyBirthdayPrivacy } from "@/components/profile/MyBirthdayPrivacy";
 import { PersonalProfileEditor } from "@/components/profile/PersonalProfileEditor";
 import { MyTrainingStatus } from "@/components/profile/MyTrainingStatus";
+import { NotificationPreferencesPanel } from "@/components/profile/NotificationPreferencesPanel";
 import { ROLE_LABEL, useCurrentRole } from "@/hooks/useAuth";
 import {
   auditQuery,
@@ -66,8 +67,9 @@ function MonProfil() {
     <AppShell title="Mon profil" subtitle={role ? ROLE_LABEL[role] : "Sans rôle attribué"}>
       <Tabs defaultValue="profil">
         <TabsList className="mb-4 flex-wrap">
-          <TabsTrigger value="profil">Profil</TabsTrigger><TabsTrigger value="planning">Planning</TabsTrigger><TabsTrigger value="services">Services</TabsTrigger><TabsTrigger value="indispos">Indisponibilités</TabsTrigger><TabsTrigger value="formation">Formation</TabsTrigger><TabsTrigger value="evaluations">Évaluations</TabsTrigger><TabsTrigger value="activite">Activité</TabsTrigger>
+          <TabsTrigger value="profil">Profil</TabsTrigger><TabsTrigger value="notifications">Notifications</TabsTrigger><TabsTrigger value="planning">Planning</TabsTrigger><TabsTrigger value="services">Services</TabsTrigger><TabsTrigger value="indispos">Indisponibilités</TabsTrigger><TabsTrigger value="formation">Formation</TabsTrigger><TabsTrigger value="evaluations">Évaluations</TabsTrigger><TabsTrigger value="activite">Activité</TabsTrigger>
         </TabsList>
+        <TabsContent value="notifications"><NotificationPreferencesPanel /></TabsContent>
         <TabsContent value="profil">
           <Card><CardHeader className="flex flex-row items-center gap-4"><span className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-muted text-lg font-black text-icc-violet">{member.photo_url ? <img src={member.photo_url} alt="" className="size-full object-cover" /> : member.full_name.slice(0, 2).toUpperCase()}</span><div><CardTitle>{member.full_name}</CardTitle><div className="mt-1 flex flex-wrap gap-1">{role ? <Badge variant="secondary">{ROLE_LABEL[role]}</Badge> : null}{isTechAdmin ? <Badge variant="outline">🛡️ Admin technique</Badge> : null}</div></div></CardHeader><CardContent className="space-y-2 text-sm"><p><b>Pôles :</b> {myPoles.length ? myPoles.map((l) => poleName(l.pole_id)).join(", ") : "Aucun pôle"}</p>{referentPoles.length ? <p><b>Référent :</b> {referentPoles.map((l) => poleName(l.pole_id)).join(", ")}</p> : null}<p className="text-muted-foreground">Complétez vos informations personnelles ci-dessous. Les rôles et habilitations restent gérés par la responsable.</p></CardContent></Card>
           {userId && members.data?.members.find((m: any) => m.id === memberId) ? <PersonalProfileEditor member={members.data.members.find((m: any) => m.id === memberId)} userId={userId} /> : null}
