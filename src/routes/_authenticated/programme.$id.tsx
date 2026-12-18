@@ -571,45 +571,7 @@ function ProgramSheet() {
               </CardContent>
             </Card>
           ) : null}
-          {requiresResponse ? (
-            <Card id="program-response">
-              <CardHeader>
-                <CardTitle>Ma réponse à la sollicitation</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="flex gap-2">
-                  {RESPONSES.map((s) => (
-                    <Button
-                      key={s}
-                      size="sm"
-                      variant={mine?.status === s ? "default" : "outline"}
-                      disabled={respond.isPending}
-                      onClick={() =>
-                        s === "available" ? respond.mutate({ status: s }) : setEditor(s)
-                      }
-                    >
-                      {s === "available"
-                        ? "Accepter"
-                        : s === "partial"
-                          ? "Accepter partiellement"
-                          : "Refuser"}
-                    </Button>
-                  ))}
-                </div>
-                {editor ? (
-                  <>
-                    <Textarea
-                      value={responseNote}
-                      onChange={(e) => setResponseNote(e.target.value)}
-                    />
-                    <Button
-                      size="sm"
-                      onClick={() => respond.mutate({ status: editor, note: responseNote })}
-                    >
-                      Enregistrer
-                    </Button>
-                  </>
-                ) : null}
+
               </CardContent>
             </Card>
           ) : null}
