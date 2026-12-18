@@ -21,13 +21,6 @@ export type ServiceSlotDraft = {
   label: string;
   start_time: string;
   end_time: string;
-  required_count: number | "";
-  deadline_override: boolean;
-  response_deadline_offset_value: string;
-  response_deadline_offset_unit: "hours" | "days";
-  response_deadline_anchor: "program" | "slot";
-  pole_id: string;
-  memberIds: string[];
 };
 
 type Props = {
@@ -44,13 +37,6 @@ const makeSlot = (date = ""): ServiceSlotDraft => ({
   label: "",
   start_time: "",
   end_time: "",
-  required_count: 1,
-  deadline_override: false,
-  response_deadline_offset_value: "",
-  response_deadline_offset_unit: "hours",
-  response_deadline_anchor: "slot",
-  pole_id: "",
-  memberIds: [],
 });
 
 export function ProgramServiceSlotsEditor(props: Props) {
