@@ -298,6 +298,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
         resource_link: v.resource_link.trim() || null,
         general_note: v.general_note.trim() || null,
         detailed_scheduling: v.detailed_scheduling,
+        slot_selection_mode: "organizer",
       };
       const table = (supabase as any).from("programs");
       if (v.id) {
