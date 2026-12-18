@@ -166,7 +166,7 @@ function Modeles() {
         poles: v.poles,
         checklist,
         task_templates: rich,
-        notification_rules: v.notification_rules.filter((rule) => rule !== "response_deadline"),
+        notification_rules: v.notification_rules.filter((rule) => !["response_deadline", "staffing_alert"].includes(rule)),
       };
       const table: any = supabase.from("program_models");
       if (v.id) {
