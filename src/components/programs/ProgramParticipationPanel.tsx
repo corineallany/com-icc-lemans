@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
 
 type Assignment = { id: string; pole_id: string; tasks?: string | null };
 type Props = { programId: string; assignments: Assignment[]; members: any[]; poles: any[] };
@@ -215,7 +216,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
   const q = search.trim().toLocaleLowerCase("fr");
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h3 className="font-semibold text-icc-violet">Services mobilisés</h3><p className="text-sm text-muted-foreground">Les services sélectionnés dans le modèle ou à la création du programme sont repris automatiquement ici. Il ne reste qu’à affecter les personnes et préciser les consignes. Tu peux modifier l’équipe à tout moment.</p></div>
+      <div><h3 className="font-semibold text-icc-violet">Services prévus pour ce programme</h3><p className="text-sm text-muted-foreground">Les services sélectionnés dans le modèle ou à la création du programme servent à préparer les affectations. Ils ne créent aucun besoin ouvert et ne déclenchent aucune notification. La direction positionne ensuite les personnes ici.</p></div>
       {isStaff ? <select aria-label="Ajouter un service" className="h-9 rounded-md border bg-background px-3 text-sm" value="" onChange={(e) => e.target.value && addPole.mutate(e.target.value)}><option value="">+ Ajouter un service</option>{activePoles.filter((p) => !assignments.some((a) => a.pole_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
     </div>
     {assignments.length ? assignments.map((assignment) => {
@@ -223,7 +224,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
       const assigned = activeRows.filter((r: any) => r.assignment_id === assignment.id);
       const assignedByMember = new Map(assigned.map((r: any) => [r.member_id, r]));
       return <section key={assignment.id} className="space-y-3 border-b pb-4 last:border-0">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{poleById.get(assignment.pole_id) ?? "Service"}</h4><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{assigned.length} personne(s) affectée(s)</span>{isStaff ? <Button size="sm" variant="ghost" disabled={removePole.isPending} onClick={() => {
+        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{poleById.get(assignment.pole_id) ?? "Service archivé ou indisponible"}</h4><div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{assigned.length} personne(s) affectée(s)</span>{isStaff ? <Button size="sm" variant="ghost" disabled={removePole.isPending} onClick={() => {
         const count = activeRows.filter((r: any) => r.assignment_id === assignment.id).length;
         if (window.confirm(`Retirer le service « ${poleById.get(assignment.pole_id) ?? "Service"} » du programme ? Les ${count} personne(s) affectée(s) seront également retirées et notifiées. L’historique sera conservé.`)) removePole.mutate(assignment);
       }}>Supprimer le service</Button> : null}</div></div>
@@ -232,13 +233,14 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
           <div className="grid gap-1 sm:grid-cols-2">{poleMembers.map((m) => {
             const assignedRow: any = assignedByMember.get(m.id);
             const isAssigned = !!assignedRow;
-            const inactive = m.status !== "active" || !!m.archived;
+            const archived = m.status === "archived" || !!m.archived;
+            const inactive = m.status !== "active" || archived;
             return <label key={m.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50">
               <Checkbox checked={isAssigned} disabled={assign.isPending || remove.isPending || (inactive && !isAssigned)} onCheckedChange={(checked) => {
                 if (checked === true && !isAssigned) assign.mutate({ assignmentId: assignment.id, memberId: m.id });
                 if (checked === false && assignedRow) remove.mutate(assignedRow.id);
               }} />
-              <span className={inactive ? "text-muted-foreground" : ""}>{m.full_name}{inactive ? " · Inactif" : ""}</span>
+              <span className={inactive ? "text-muted-foreground" : ""}>{m.full_name}</span>{archived ? <Badge variant="secondary" className="text-muted-foreground">Archivé</Badge> : inactive ? <Badge variant="secondary" className="text-muted-foreground">Inactif</Badge> : null}
             </label>;
           })}</div>
           {serviceSlots.data?.length ? <div className="space-y-2 rounded-lg bg-muted/30 p-3">
