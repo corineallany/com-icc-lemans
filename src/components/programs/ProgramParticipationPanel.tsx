@@ -270,5 +270,5 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
 
 function Instructions({ assignment, onSave, saving }: { assignment: Assignment; onSave: (value: string) => void; saving: boolean }) {
   const [value, setValue] = useState(assignment.tasks ?? "");
-  return <div className="space-y-2"><label className="text-xs font-semibold text-muted-foreground">Consignes du service</label><Textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="Consignes générales, tâches et informations utiles…" rows={2} /><div className="flex justify-end"><Button size="sm" variant="outline" disabled={saving || value === (assignment.tasks ?? "")} onClick={() => onSave(value)}>Enregistrer les consignes</Button></div></div>;
+  return <div className="space-y-2"><label className="text-xs font-semibold text-muted-foreground">Consignes propres à ce service</label><Textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="Décris les tâches et attentes propres à ce service…" rows={2} /><div className="flex justify-end"><Button size="sm" variant="outline" disabled={saving || value === (assignment.tasks ?? "")} onClick={() => onSave(value)}>Enregistrer les consignes</Button></div></div>;
 }
