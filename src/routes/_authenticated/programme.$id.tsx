@@ -59,6 +59,18 @@ export const Route = createFileRoute("/_authenticated/programme/$id")({
   }),
   component: ProgramSheet,
 });
+const formatProgramDateLong = (value?: string | null) => value ? new Date(`${value}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+const formatProgramTime = (value?: string | null) => value ? `${value.slice(0, 2)}h${value.slice(3, 5) === "00" ? "" : value.slice(3, 5)}` : "";
+const formatProgramPeriod = (p: any) => {
+  const start = p.start_date;
+  const end = p.end_date || start;
+  if (!start) return "Date à définir";
+  const startAt = formatProgramTime(p.start_time);
+  const endAt = formatProgramTime(p.end_time);
+  if (end !== start) return `Du ${formatProgramDateLong(start)}${startAt ? ` à ${startAt}` : ""} au ${formatProgramDateLong(end)}${endAt ? ` à ${endAt}` : ""}`;
+  return `${formatProgramDateLong(start)}${startAt && endAt ? ` · ${startAt}–${endAt}` : startAt ? ` · ${startAt}` : ""}`;
+};
+
 const arr = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 function ProgramSheet() {
@@ -521,7 +533,7 @@ function ProgramSheet() {
   return (
     <AppShell
       title={program.title}
-      subtitle={`${formatDate(program.start_date)}${program.location ? ` · ${program.location}` : ""}`}
+      subtitle={`${formatProgramPeriod(program)}${program.location ? ` · ${program.location}` : ""}`}
       actions={
         <>
           <CopyProgramLinkButton programId={id} />
@@ -553,12 +565,8 @@ function ProgramSheet() {
               <CardTitle>Informations générales</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2">
-              <Info label="Date de début" value={formatDate(program.start_date)} />
-              <Info label="Date de fin" value={formatDate(program.end_date ?? program.start_date)} />
-              <Info
-                label="Horaires généraux"
-                value={`${program.start_time ?? "—"} → ${program.end_time ?? "—"}`}
-              />
+              <Info label="Début" value={`${formatProgramDateLong(program.start_date)}${formatProgramTime(program.start_time) ? ` à ${formatProgramTime(program.start_time)}` : ""}`} />
+              <Info label="Fin" value={`${formatProgramDateLong(program.end_date ?? program.start_date)}${formatProgramTime(program.end_time) ? ` à ${formatProgramTime(program.end_time)}` : ""}`} />
               <Info label="Lieu" value={program.location ?? "—"} />
               <Info label="Public" value={program.audience ?? "—"} />
               <Info label="Récurrence" value={recurrenceLabel(program.recurrence)} />
@@ -583,12 +591,12 @@ function ProgramSheet() {
                     <div key={day.id} className="rounded-lg border p-3">
                       <b>{formatDate(day.service_date)}</b>
                       <p className="text-sm text-muted-foreground">
-                        {day.start_time || program.start_time || "—"} → {day.end_time || program.end_time || "—"}
+                        {formatProgramTime(day.start_time || program.start_time) || "—"} – {formatProgramTime(day.end_time || program.end_time) || "—"}
                       </p>
                       {day.note ? <p className="mt-1 text-sm">{day.note}</p> : null}
                       {daySlots.length ? <div className="mt-2 space-y-2">{daySlots.map((slot: any) => (
                         <div key={slot.id} className="rounded-md bg-muted/60 p-2 text-sm">
-                          <b>{slot.label || "Créneau"}</b> · {slot.actual_start_date && slot.actual_start_date !== day.service_date ? `${formatDate(slot.actual_start_date)} · ` : ""}{slot.start_time || "—"} → {slot.end_time || "—"}{slot.actual_end_date && slot.actual_start_date && slot.actual_end_date !== slot.actual_start_date ? <span className="text-muted-foreground"> · fin le {formatDate(slot.actual_end_date)}</span> : null}
+                          <b>{slot.label || "Créneau"}</b> · {formatProgramDateLong(slot.actual_start_date || day.service_date)} · {formatProgramTime(slot.start_time) || "—"}–{formatProgramTime(slot.end_time) || "—"}{slot.actual_end_date && slot.actual_start_date && slot.actual_end_date !== slot.actual_start_date ? <span className="text-muted-foreground"> · fin le {formatProgramDateLong(slot.actual_end_date)}</span> : null}
                           
                         </div>
                       ))}</div> : null}
@@ -596,7 +604,7 @@ function ProgramSheet() {
                   );
                 }) : (serviceSlots.data ?? []).map((slot: any) => (
                   <div key={slot.id} className="rounded-lg border p-3 text-sm">
-                    <b>{slot.label || "Créneau"}</b> · {formatDate(program.start_date)} · {slot.start_time || "—"} → {slot.end_time || "—"}
+                    <b>{slot.label || "Créneau"}</b> · {formatProgramDateLong(slot.actual_start_date || program.start_date)} · {formatProgramTime(slot.start_time) || "—"}–{formatProgramTime(slot.end_time) || "—"}
                   </div>
                 ))}
               </CardContent>
