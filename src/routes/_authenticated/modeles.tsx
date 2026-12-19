@@ -201,16 +201,17 @@ function Modeles() {
       }
       // Modifier un modèle ne touche jamais aux programmes déjà créés :
       // aucune synchronisation, génération d’occurrences ou notification ici.
+      // Le journal d’audit ne doit jamais transformer un enregistrement réussi en erreur visible.
       await logAction({
         action: v.id ? "modele_modifie" : "modele_cree",
         entity: "program_model",
         entityId: v.id ?? name,
         detail: name,
         actorName: member?.full_name,
-      });
+      }).catch(() => undefined);
     },
-    onSuccess: (_data, variables) => {
-      toast.success(variables.id ? "Modèle modifié. Les programmes existants restent inchangés." : "Modèle enregistré et planning actualisé");
+    onSuccess: () => {
+      toast.success("Modèle enregistré.");
       setDraft(null);
       refresh();
       qc.invalidateQueries({ queryKey: ["programs"] });
