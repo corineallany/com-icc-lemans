@@ -175,6 +175,7 @@ function ProgramSheet() {
   });
   const poleName = new Map((poles.data ?? []).map((p) => [p.id, p.name]));
   const memberName = new Map((members.data?.members ?? []).map((m) => [m.id, m.full_name]));
+  const memberById = new Map((members.data?.members ?? []).map((m) => [m.id, m]));
   const programTasks = (tasks.data ?? []).filter((t) => t.program_id === id).sort((a, b) => Number((a as any).sort_order ?? 0) - Number((b as any).sort_order ?? 0) || a.created_at.localeCompare(b.created_at));
   const teamLocation = (mid: string) =>
     ((program as any)?.travel_member_ids ?? []).includes(mid) ? "travel" : "onsite";
@@ -449,12 +450,12 @@ function ProgramSheet() {
     >
       <div className="mb-4 flex gap-2">
         <Badge>{STATUS_LABEL[program.status] ?? program.status}</Badge>
-        {program.archived ? <Badge variant="destructive">Archivé</Badge> : null}
+        {program.archived ? <Badge variant="secondary" className="text-muted-foreground">Archivé</Badge> : null}
       </div>
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="mb-4 flex-wrap">
           <TabsTrigger value="infos">Informations</TabsTrigger>
-          <TabsTrigger value="participation">Participation & besoins</TabsTrigger>
+          <TabsTrigger value="participation">Affectations</TabsTrigger>
           <TabsTrigger value="taches">Tâches / checklist</TabsTrigger>
           <TabsTrigger value="equipe">Équipe du jour</TabsTrigger>
           <TabsTrigger value="documents">Documents & notes</TabsTrigger>
@@ -598,6 +599,7 @@ function ProgramSheet() {
             </CardHeader>
             <CardContent className="space-y-3">
               {actualTeamMembers.length ? actualTeamMembers.map((mid) => {
+                const person = memberById.get(mid);
                 const memberAssignments = actualAssignments.filter((r: any) => r.member_id === mid);
                 const poleIds = [...new Set(memberAssignments.map((r: any) => (program.assignments ?? []).find((a) => a.id === r.assignment_id)?.pole_id).filter(Boolean))] as string[];
                 const poleLabels = poleIds.map((poleId) => poleName.get(poleId)).filter((name): name is string => !!name);
@@ -608,7 +610,7 @@ function ProgramSheet() {
                   <div key={mid} className="rounded-lg border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <b>{memberName.get(mid) ?? mid}</b>
+                        <b>{memberName.get(mid) ?? "Membre indisponible"}</b> {person?.status === "archived" || person?.archived ? <Badge variant="secondary" className="text-muted-foreground">Archivé</Badge> : person && person.status !== "active" ? <Badge variant="secondary" className="text-muted-foreground">Inactif</Badge> : null}
                         <p className="text-sm text-muted-foreground">{poleLabels.join(", ")}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
