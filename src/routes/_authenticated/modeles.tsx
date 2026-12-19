@@ -191,16 +191,16 @@ function Modeles() {
         if (error) throw error;
       }
       setDraft((current) => (current ? { ...current, id: modelId } : current));
-      if (!v.id && dates.length) {
-        // La génération automatique ne concerne que la création d'un nouveau modèle.
+      if (dates.length) {
+        // La génération est additive et idempotente : seules les occurrences absentes sont créées.
+        // Les programmes déjà présents (dates, horaires, affectations et contenu) ne sont jamais remplacés.
         const { error } = await (supabase as any).rpc("generate_model_programs", {
           p_model_id: modelId,
           p_dates: dates,
         });
         if (error) throw error;
       }
-      // Modifier un modèle ne touche jamais aux programmes déjà créés :
-      // aucune synchronisation, génération d’occurrences ou notification ici.
+      // L'enregistrement du modèle n'envoie aucune notification : seules les affectations réelles en déclenchent.
       // Le journal d’audit ne doit jamais transformer un enregistrement réussi en erreur visible.
       await logAction({
         action: v.id ? "modele_modifie" : "modele_cree",
