@@ -137,7 +137,6 @@ function MesServices() {
 
   const rows: Row[] = [
     ...myPrograms.map((p) => {
-      const response = p.responses.find((r) => r.member_id === memberId);
       const myPoles = p.assignments
         .filter((a) => memberId && a.memberIds.includes(memberId))
         .map((a) => poleName(a.pole_id));
