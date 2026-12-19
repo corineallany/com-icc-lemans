@@ -106,7 +106,7 @@ function parseTasks(text: string, poles: Array<{ id: string; name: string }>): R
     .map((line) => {
       const [titleRaw, poleRaw, priorityRaw, offsetRaw] = line.split("|").map((x) => x?.trim());
       const title = titleRaw || line;
-      const pole_id = poleRaw ? (byName.get(poleRaw.toLowerCase()) ?? poleRaw) : null;
+      const pole_id = poleRaw ? (byName.get(poleRaw.toLowerCase()) ?? null) : null;
       const priority = ["basse", "normale", "haute"].includes((priorityRaw || "").toLowerCase())
         ? priorityRaw!.toLowerCase()
         : "normale";
@@ -144,7 +144,6 @@ function Modeles() {
   ]);
   const archivedPoleIds = new Set((archivedPoles.data ?? []).map((p: { id: string }) => p.id));
   const activePoles = (poles.data ?? []).filter((p) => !p.archived);
-  const knownPoles = [...(poles.data ?? []), ...(archivedPoles.data ?? [])];
   const rows = (models.data ?? []).filter((m) => (arch ? m.archived : !m.archived));
   const refresh = () => qc.invalidateQueries({ queryKey: ["program-models"] });
 
@@ -159,7 +158,7 @@ function Modeles() {
         v.schedule.rule,
       );
       const modelId = v.id ?? newId("mdl");
-      const rich = parseTasks(v.checklist, knownPoles);
+      const rich = parseTasks(v.checklist, activePoles);
       const allowed = await (supabase as any).rpc("can_manage_program_model", { p_poles: v.poles });
       if (allowed.error) throw allowed.error;
       if (!allowed.data) throw new Error("Vous ne pouvez pas gérer les modèles de ces pôles. Contactez la responsable pour vérifier vos accès aux modèles.");
@@ -304,7 +303,7 @@ function Modeles() {
       format: m.format ?? "",
       audience: m.audience ?? "",
       tasks: m.tasks ?? "",
-      poles: arr(m.poles),
+      poles: arr(m.poles).filter((poleId) => !archivedPoleIds.has(poleId)),
       checklist: rich
         .map((t) =>
           [
@@ -365,8 +364,8 @@ function Modeles() {
                     <p className="mb-1 text-xs font-semibold">Services à prévoir</p>
                     <div className="flex flex-wrap gap-1">
                       {arr(m.poles).map((pid) => (
-                        <Badge key={pid} variant="outline">
-                          {poleName.has(pid) ? `${poleName.get(pid)}${archivedPoleIds.has(pid) ? " (archivé)" : ""}` : "Pôle archivé ou indisponible"}
+                        <Badge key={pid} variant={archivedPoleIds.has(pid) ? "secondary" : "outline"} className={archivedPoleIds.has(pid) ? "text-muted-foreground" : undefined}>
+                          {poleName.get(pid) ?? "Pôle indisponible"}{archivedPoleIds.has(pid) ? " · Archivé" : ""}
                         </Badge>
                       ))}
                     </div>
