@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Link2, Paperclip, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, EmptyState } from "@/components/AppShell";
 import { ProgramFullExport } from "@/components/programs/ProgramFullExport";
@@ -21,7 +21,6 @@ import {
   programModelsQuery,
   programsQuery,
   recurrenceLabel,
-  STATUS_LABEL,
   timelineQuery,
   tasksQuery,
   TASK_STATUS_LABEL,
@@ -71,6 +70,9 @@ function ProgramSheet() {
   });
   const { member, userId, isStaff } = useCurrentRole();
   const qc = useQueryClient();
+  const [documentTitle, setDocumentTitle] = useState("");
+  const [documentUrl, setDocumentUrl] = useState("");
+  const [noteDraft, setNoteDraft] = useState("");
   const programs = useQuery(programsQuery),
     poles = useQuery(polesQuery),
     members = useQuery(membersQuery),
@@ -79,6 +81,92 @@ function ProgramSheet() {
     timeline = useQuery(timelineQuery("program", id)),
     tasks = useQuery(tasksQuery),
     models = useQuery(programModelsQuery);
+
+  const refreshDocuments = () => {
+    qc.invalidateQueries({ queryKey: ["program-documents"] });
+    qc.invalidateQueries({ queryKey: ["internal-notes"] });
+    qc.invalidateQueries({ queryKey: ["timeline", "program", id] });
+  };
+  const addDocumentLink = useMutation({
+    mutationFn: async () => {
+      if (!isStaff) throw new Error("Action réservée à la direction.");
+      if (!documentTitle.trim()) throw new Error("Donne un nom au lien.");
+      let url: URL;
+      try { url = new URL(documentUrl.trim()); } catch { throw new Error("Saisis un lien valide."); }
+      if (!["http:", "https:"].includes(url.protocol)) throw new Error("Le lien doit commencer par http ou https.");
+      const { error } = await supabase.from("program_documents").insert({
+        program_id: id, title: documentTitle.trim(), url: url.toString(), kind: "lien", created_by: userId ?? null,
+      });
+      if (error) throw error;
+      await logAction({ action: "document_programme_ajoute", entity: "program", entityId: id, detail: documentTitle.trim(), actorName: member?.full_name });
+    },
+    onSuccess: () => { setDocumentTitle(""); setDocumentUrl(""); refreshDocuments(); toast.success("Lien ajouté."); },
+    onError: (e: any) => toast.error(e.message || "Impossible d’ajouter le lien."),
+  });
+  const addDocumentFile = useMutation({
+    mutationFn: async (file: File) => {
+      if (!isStaff) throw new Error("Action réservée à la direction.");
+      if (file.size > 25 * 1024 * 1024) throw new Error("Le fichier dépasse 25 Mo.");
+      const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-");
+      const path = `programs/${id}/${crypto.randomUUID()}-${safe}`;
+      const { error: uploadError } = await supabase.storage.from("icc-files").upload(path, file, {
+        cacheControl: "3600", upsert: false, contentType: file.type || undefined,
+      });
+      if (uploadError) throw uploadError;
+      const { data } = supabase.storage.from("icc-files").getPublicUrl(path);
+      const { error } = await supabase.from("program_documents").insert({
+        program_id: id, title: file.name, url: data.publicUrl, kind: file.type || "fichier", created_by: userId ?? null,
+      });
+      if (error) {
+        await supabase.storage.from("icc-files").remove([path]);
+        throw error;
+      }
+      await logAction({ action: "document_programme_ajoute", entity: "program", entityId: id, detail: file.name, actorName: member?.full_name });
+    },
+    onSuccess: refreshDocuments,
+    onError: (e: any) => toast.error(e.message || "Impossible d’ajouter le fichier."),
+  });
+  const addProgramNote = useMutation({
+    mutationFn: async () => {
+      if (!isStaff) throw new Error("Action réservée à la direction.");
+      if (!noteDraft.trim()) throw new Error("Écris une note avant de l’ajouter.");
+      if (!userId) throw new Error("Session introuvable.");
+      const { error } = await supabase.from("internal_notes").insert({
+        entity: "program", entity_id: id, body: noteDraft.trim(), visibility: "equipe",
+        author_id: userId, author_name: member?.full_name ?? null,
+      });
+      if (error) throw error;
+      await logAction({ action: "note_programme_ajoutee", entity: "program", entityId: id, detail: "Note ajoutée", actorName: member?.full_name });
+    },
+    onSuccess: () => { setNoteDraft(""); refreshDocuments(); toast.success("Note ajoutée."); },
+    onError: (e: any) => toast.error(e.message || "Impossible d’ajouter la note."),
+  });
+  const deleteProgramDocument = useMutation({
+    mutationFn: async (doc: any) => {
+      if (!isStaff) throw new Error("Action réservée à la direction.");
+      const marker = "/storage/v1/object/public/icc-files/";
+      if (typeof doc.url === "string" && doc.url.includes(marker)) {
+        const storagePath = decodeURIComponent(doc.url.split(marker)[1].split("?")[0]);
+        const { error: storageError } = await supabase.storage.from("icc-files").remove([storagePath]);
+        if (storageError) throw storageError;
+      }
+      const { error } = await supabase.from("program_documents").delete().eq("id", doc.id);
+      if (error) throw error;
+      await logAction({ action: "document_programme_supprime", entity: "program", entityId: id, detail: doc.title, actorName: member?.full_name });
+    },
+    onSuccess: () => { refreshDocuments(); toast.success("Document supprimé."); },
+    onError: (e: any) => toast.error(e.message || "Impossible de supprimer le document."),
+  });
+  const deleteProgramNote = useMutation({
+    mutationFn: async (note: any) => {
+      if (!isStaff) throw new Error("Action réservée à la direction.");
+      const { error } = await supabase.from("internal_notes").delete().eq("id", note.id);
+      if (error) throw error;
+      await logAction({ action: "note_programme_supprimee", entity: "program", entityId: id, detail: "Note supprimée", actorName: member?.full_name });
+    },
+    onSuccess: () => { refreshDocuments(); toast.success("Note supprimée."); },
+    onError: (e: any) => toast.error(e.message || "Impossible de supprimer la note."),
+  });
   const foundProgram = (programs.data ?? []).find((p) => p.id === id);
   const activePoleIds = new Set((poles.data ?? []).filter((p) => !p.archived && !p.deleted).map((p) => p.id));
   const program = foundProgram ? { ...foundProgram, assignments: foundProgram.assignments.filter((a) => activePoleIds.has(a.pole_id)) } : undefined;
@@ -448,19 +536,16 @@ function ProgramSheet() {
         </>
       }
     >
-      <div className="mb-4 flex gap-2">
-        <Badge>{STATUS_LABEL[program.status] ?? program.status}</Badge>
-        {program.archived ? <Badge variant="secondary" className="text-muted-foreground">Archivé</Badge> : null}
-      </div>
+      {program.archived ? <div className="mb-3"><Badge variant="secondary" className="text-muted-foreground">Archivé</Badge></div> : null}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-4 flex-wrap">
-          <TabsTrigger value="infos">Informations</TabsTrigger>
-          <TabsTrigger value="participation">Affectations</TabsTrigger>
-          <TabsTrigger value="taches">Tâches / checklist</TabsTrigger>
-          <TabsTrigger value="equipe">Équipe du jour</TabsTrigger>
-          <TabsTrigger value="documents">Documents & notes</TabsTrigger>
-          <TabsTrigger value="post-service">Post-service</TabsTrigger>
-          <TabsTrigger value="timeline">Timeline</TabsTrigger>
+        <TabsList className="mb-4 flex w-full flex-nowrap justify-start overflow-x-auto whitespace-nowrap">
+          <TabsTrigger value="infos" className="shrink-0">Informations</TabsTrigger>
+          <TabsTrigger value="participation" className="shrink-0">Affectations</TabsTrigger>
+          <TabsTrigger value="taches" className="shrink-0">Tâches / checklist</TabsTrigger>
+          <TabsTrigger value="equipe" className="shrink-0">Équipe du jour</TabsTrigger>
+          <TabsTrigger value="documents" className="shrink-0">Documents & notes</TabsTrigger>
+          <TabsTrigger value="post-service" className="shrink-0">Post-service</TabsTrigger>
+          <TabsTrigger value="timeline" className="shrink-0">Timeline</TabsTrigger>
         </TabsList>
         <TabsContent value="infos" className="space-y-4">
           <Card>
@@ -635,7 +720,7 @@ function ProgramSheet() {
                     {tasks.length ? <p className="mt-2 text-sm">{tasks.join(" · ")}</p> : null}
                   </div>
                 );
-              }) : <EmptyState title="Aucune affectation confirmée" />}
+              }) : <EmptyState title="Aucune personne affectée" />}
             </CardContent>
           </Card>
           {(autonomousTeam.data ?? []).length ? (
@@ -657,32 +742,44 @@ function ProgramSheet() {
         </TabsContent>
         <TabsContent value="documents">
           <Card>
-            <CardHeader>
-              <CardTitle>Documents & notes</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {(documents.data ?? [])
-                .filter((d) => d.program_id === id)
-                .map((d) => (
-                  <a
-                    id={`program-document-${d.id}`}
-                    key={d.id}
-                    href={d.url}
-                    className="block font-semibold text-icc-violet underline"
-                  >
-                    {d.title}
-                  </a>
-                ))}
-              {(notes.data ?? [])
-                .filter((n) => n.entity === "program" && n.entity_id === id)
-                .map((n) => (
-                  <div key={n.id} className="rounded-lg bg-muted p-3 text-sm">
-                    {n.body}
-                    <p className="text-xs text-muted-foreground">
-                      {n.author_name} · {formatDateTime(n.created_at)}
-                    </p>
+            <CardHeader><CardTitle>Documents & notes</CardTitle></CardHeader>
+            <CardContent className="space-y-5">
+              {isStaff ? <>
+                <section className="space-y-2 rounded-xl border p-3">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold"><Link2 className="size-4" /> Ajouter un lien</h3>
+                  <Input value={documentTitle} onChange={(e) => setDocumentTitle(e.target.value)} placeholder="Nom du lien" />
+                  <Input value={documentUrl} onChange={(e) => setDocumentUrl(e.target.value)} placeholder="https://…" inputMode="url" />
+                  <div className="flex justify-end"><Button size="sm" disabled={addDocumentLink.isPending} onClick={() => addDocumentLink.mutate()}><Plus className="mr-1 size-4" /> Ajouter le lien</Button></div>
+                </section>
+                <section className="space-y-2 rounded-xl border p-3">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold"><Paperclip className="size-4" /> Ajouter une image ou un fichier</h3>
+                  <Input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" disabled={addDocumentFile.isPending} onChange={(e) => { const file = e.target.files?.[0]; if (file) addDocumentFile.mutate(file); e.currentTarget.value = ""; }} />
+                  <p className="text-xs text-muted-foreground">Images, PDF et documents · 25 Mo maximum par fichier.</p>
+                </section>
+                <section className="space-y-2 rounded-xl border p-3">
+                  <h3 className="text-sm font-semibold">Ajouter une note</h3>
+                  <Textarea value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} placeholder="Écris une note utile à l’équipe…" rows={3} />
+                  <div className="flex justify-end"><Button size="sm" disabled={addProgramNote.isPending || !noteDraft.trim()} onClick={() => addProgramNote.mutate()}><Plus className="mr-1 size-4" /> Ajouter la note</Button></div>
+                </section>
+              </> : null}
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold">Fichiers et liens</h3>
+                {(documents.data ?? []).filter((d) => d.program_id === id).length ? (documents.data ?? []).filter((d) => d.program_id === id).map((d) => (
+                  <div key={d.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                    <a id={`program-document-${d.id}`} href={d.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 break-words font-semibold text-icc-violet underline">{d.title}</a>
+                    {isStaff ? <Button type="button" size="icon" variant="ghost" aria-label={`Supprimer ${d.title}`} title="Supprimer" disabled={deleteProgramDocument.isPending} onClick={() => { if (window.confirm(`Supprimer « ${d.title} » ?`)) deleteProgramDocument.mutate(d); }}><Trash2 className="size-4 text-destructive" /></Button> : null}
                   </div>
-                ))}
+                )) : <p className="text-sm text-muted-foreground">Aucun fichier ou lien ajouté.</p>}
+              </section>
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold">Notes</h3>
+                {(notes.data ?? []).filter((n) => n.entity === "program" && n.entity_id === id).length ? (notes.data ?? []).filter((n) => n.entity === "program" && n.entity_id === id).map((n) => (
+                  <div key={n.id} className="flex items-start justify-between gap-3 rounded-lg bg-muted p-3 text-sm">
+                    <div className="min-w-0 flex-1 whitespace-pre-wrap">{n.body}<p className="mt-2 text-xs text-muted-foreground">{n.author_name} · {formatDateTime(n.created_at)}</p></div>
+                    {isStaff ? <Button type="button" size="icon" variant="ghost" aria-label="Supprimer la note" title="Supprimer" disabled={deleteProgramNote.isPending} onClick={() => { if (window.confirm("Supprimer cette note ?")) deleteProgramNote.mutate(n); }}><Trash2 className="size-4 text-destructive" /></Button> : null}
+                  </div>
+                )) : <p className="text-sm text-muted-foreground">Aucune note ajoutée.</p>}
+              </section>
             </CardContent>
           </Card>
         </TabsContent>
