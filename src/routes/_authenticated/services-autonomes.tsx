@@ -51,9 +51,14 @@ function ServicesAutonomes() {
   const models = useQuery({
     queryKey: ["autonomous-service-models"],
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from("autonomous_service_models").select("id,name,pole_id,archived").eq("archived", false).order("name");
-      if (error) throw error;
-      return data ?? [];
+      const db = supabase as any;
+      const [modelsRes, polesRes] = await Promise.all([
+        db.from("autonomous_service_models").select("id,name,pole_id,archived").eq("archived", false).order("name"),
+        db.from("poles").select("id").eq("archived", false).eq("deleted", false),
+      ]);
+      if (modelsRes.error || polesRes.error) throw modelsRes.error || polesRes.error;
+      const activePoleIds = new Set((polesRes.data ?? []).map((p: any) => p.id));
+      return (modelsRes.data ?? []).filter((model: any) => activePoleIds.has(model.pole_id));
     },
   });
   const periods = useQuery({
@@ -81,21 +86,22 @@ function ServicesAutonomes() {
     },
   });
 
+  const activeModelIds = useMemo(() => new Set((models.data ?? []).map((model: any) => model.id)), [models.data]);
   const periodsByMonth = useMemo(() => {
     const groups = new Map<string, any[]>();
     for (const period of periods.data ?? []) {
-      if (period.status === "archived") continue;
+      if (period.status === "archived" || !activeModelIds.has(period.model_id)) continue;
       const key = monthKey(period.planning_month ?? period.starts_on);
       groups.set(key, [...(groups.get(key) ?? []), period]);
     }
     return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a));
-  }, [periods.data]);
+  }, [periods.data, activeModelIds]);
 
   const existingPeriod = useMemo(
-    () => (periods.data ?? []).find((p: any) => p.status !== "archived" && p.model_id === serviceId && monthKey(p.planning_month ?? p.starts_on) === month),
-    [periods.data, serviceId, month],
+    () => (periods.data ?? []).find((p: any) => p.status !== "archived" && activeModelIds.has(p.model_id) && p.model_id === serviceId && monthKey(p.planning_month ?? p.starts_on) === month),
+    [periods.data, activeModelIds, serviceId, month],
   );
-  const activePeriod = (periods.data ?? []).find((p: any) => p.id === activePeriodId && p.status !== "archived") ?? existingPeriod;
+  const activePeriod = (periods.data ?? []).find((p: any) => p.id === activePeriodId && p.status !== "archived" && activeModelIds.has(p.model_id)) ?? existingPeriod;
   const allowedMembers = useMemo(() => {
     const model = (models.data ?? []).find((m: any) => m.id === (activePeriod?.model_id || serviceId));
     if (!model) return [];
