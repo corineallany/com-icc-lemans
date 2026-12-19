@@ -140,9 +140,11 @@ function Modeles() {
   } | null>(null);
   const poleName = new Map([
     ...(poles.data ?? []).map((p) => [p.id, p.name] as const),
-    ...(archivedPoles.data ?? []).map((p: { id: string; name: string }) => [p.id, `${p.name} (archivé)`] as const),
+    ...(archivedPoles.data ?? []).map((p: { id: string; name: string }) => [p.id, p.name] as const),
   ]);
+  const archivedPoleIds = new Set((archivedPoles.data ?? []).map((p: { id: string }) => p.id));
   const activePoles = (poles.data ?? []).filter((p) => !p.archived);
+  const knownPoles = [...(poles.data ?? []), ...(archivedPoles.data ?? [])];
   const rows = (models.data ?? []).filter((m) => (arch ? m.archived : !m.archived));
   const refresh = () => qc.invalidateQueries({ queryKey: ["program-models"] });
 
@@ -157,7 +159,7 @@ function Modeles() {
         v.schedule.rule,
       );
       const modelId = v.id ?? newId("mdl");
-      const rich = parseTasks(v.checklist, activePoles);
+      const rich = parseTasks(v.checklist, knownPoles);
       const allowed = await (supabase as any).rpc("can_manage_program_model", { p_poles: v.poles });
       if (allowed.error) throw allowed.error;
       if (!allowed.data) throw new Error("Vous ne pouvez pas gérer les modèles de ces pôles. Contactez la responsable pour vérifier vos accès aux modèles.");
@@ -364,7 +366,7 @@ function Modeles() {
                     <div className="flex flex-wrap gap-1">
                       {arr(m.poles).map((pid) => (
                         <Badge key={pid} variant="outline">
-                          {poleName.get(pid) ?? "Pôle archivé ou indisponible"}
+                          {poleName.has(pid) ? `${poleName.get(pid)}${archivedPoleIds.has(pid) ? " (archivé)" : ""}` : "Pôle archivé ou indisponible"}
                         </Badge>
                       ))}
                     </div>
