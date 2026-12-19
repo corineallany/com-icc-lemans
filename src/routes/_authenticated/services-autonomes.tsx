@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AppShell, EmptyState } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -83,6 +84,7 @@ function ServicesAutonomes() {
   const periodsByMonth = useMemo(() => {
     const groups = new Map<string, any[]>();
     for (const period of periods.data ?? []) {
+      if (period.status === "archived") continue;
       const key = monthKey(period.planning_month ?? period.starts_on);
       groups.set(key, [...(groups.get(key) ?? []), period]);
     }
@@ -90,10 +92,10 @@ function ServicesAutonomes() {
   }, [periods.data]);
 
   const existingPeriod = useMemo(
-    () => (periods.data ?? []).find((p: any) => p.model_id === serviceId && monthKey(p.planning_month ?? p.starts_on) === month),
+    () => (periods.data ?? []).find((p: any) => p.status !== "archived" && p.model_id === serviceId && monthKey(p.planning_month ?? p.starts_on) === month),
     [periods.data, serviceId, month],
   );
-  const activePeriod = (periods.data ?? []).find((p: any) => p.id === activePeriodId) ?? existingPeriod;
+  const activePeriod = (periods.data ?? []).find((p: any) => p.id === activePeriodId && p.status !== "archived") ?? existingPeriod;
   const allowedMembers = useMemo(() => {
     const model = (models.data ?? []).find((m: any) => m.id === (activePeriod?.model_id || serviceId));
     if (!model) return [];
@@ -465,7 +467,7 @@ function ServicesAutonomes() {
     {view === "day" && activePeriod && <div className="space-y-4">
       <Button variant="ghost" onClick={() => goBackView(serviceName === "Graphisme" ? "graphisme" : "calendar")}>← Retour au calendrier</Button>
       <Card><CardHeader><CardTitle>{selectedSlot?.program_id ? selectedSlot.label : prettyDate(detailDate)}</CardTitle><p className="text-sm text-muted-foreground">{selectedSlot?.program_id ? prettyDate(detailDate) + " · Graphisme" : serviceName}</p></CardHeader><CardContent className="space-y-4">
-        <div><Label>Personnes de service</Label><div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}</label>)}</div></div>
+        <div><Label>Personnes de service</Label><div className="mt-2 max-h-72 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className={"flex items-center gap-3 py-1 text-sm " + (m.status === "active" ? "" : "text-muted-foreground")}><input type="checkbox" disabled={!canManage || (m.status !== "active" && !selectedPeople.includes(m.auth_user_id))} checked={selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}{m.status === "archived" ? <Badge variant="secondary" className="text-muted-foreground">Archivé</Badge> : m.status !== "active" ? <Badge variant="secondary" className="text-muted-foreground">Inactif</Badge> : null}</label>)}</div></div>
         {serviceName === "Graphisme" && selectedSlot?.program_id ? <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3"><Label>Date limite de livraison</Label><Input type="datetime-local" value={deadlineAt} onChange={e=>setDeadlineAt(e.target.value)} className="mt-2"/><p className="mt-1 text-xs text-muted-foreground">Le rappel Graphisme sera envoyé à l’approche de cette deadline. La notification initiale, elle, renvoie directement au programme concerné.</p></div> : null}<div><Label>Consignes et tâches à effectuer</Label><Textarea value={taskNote} onChange={(e) => setTaskNote(e.target.value)} placeholder="Décris précisément ce que la ou les personnes doivent faire…" rows={4}/></div>
         <div className="flex flex-wrap gap-2"><Button disabled={!canManage || saveDay.isPending} onClick={() => saveDay.mutate()}>{saveDay.isPending ? "Enregistrement…" : "Enregistrer"}</Button><Button variant="outline" onClick={() => closeDay(serviceName === "Graphisme" ? "graphisme" : "calendar")}>Annuler</Button></div>
         <div className="border-t pt-4">
