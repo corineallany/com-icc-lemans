@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatDate, formatDateTime, recurrenceLabel, STATUS_LABEL } from "@/lib/icc";
+import { formatDate, formatDateTime, recurrenceLabel } from "@/lib/icc";
 
 type ExportSection = "infos" | "tasks" | "team" | "documents";
 
@@ -40,7 +40,6 @@ export function ProgramFullExport({ program, tasks, documents, notes, memberName
   const exportSheet = () => {
     if (!anySelected) return;
     const infoRows = [
-      ["Statut", STATUS_LABEL[program.status] ?? program.status],
       ["Date", formatDate(program.start_date)],
       ["Horaires", `${program.start_time ?? "—"} → ${program.end_time ?? "—"}`],
       ["Lieu", program.location ?? "—"],
