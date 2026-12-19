@@ -111,8 +111,20 @@ const todayIso = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
-const formatProgramDate = (value?: string | null) =>
-  value ? new Date(`${value}T12:00:00`).toLocaleDateString("fr-FR") : "";
+const formatProgramDateLong = (value?: string | null) => value ? new Date(`${value}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+const formatProgramTime = (value?: string | null) => value ? `${value.slice(0, 2)}h${value.slice(3, 5) === "00" ? "" : value.slice(3, 5)}` : "";
+const formatProgramPeriod = (p: any) => {
+  const start = p.start_date;
+  const end = p.end_date || start;
+  if (!start) return "Date à définir";
+  const startDate = formatProgramDateLong(start);
+  const endDate = formatProgramDateLong(end);
+  const startAt = formatProgramTime(p.start_time);
+  const endAt = formatProgramTime(p.end_time);
+  if (end !== start) return `Du ${startDate}${startAt ? ` à ${startAt}` : ""} au ${endDate}${endAt ? ` à ${endAt}` : ""}`;
+  if (startAt && endAt) return `${startDate} · ${startAt}–${endAt}`;
+  return `${startDate}${startAt ? ` · ${startAt}` : ""}`;
+};
 const shiftDate = (value: string | null | undefined, days: number) => {
   if (!value) return value ?? null;
   const d = new Date(`${value}T12:00:00`);
@@ -565,8 +577,7 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
               <div className="min-w-0">
                 <b>{p.title}</b>
                 <p className="text-xs text-muted-foreground">
-                  {formatProgramDate(p.start_date)}
-                  {p.end_date && p.end_date !== p.start_date ? ` – ${formatProgramDate(p.end_date)}` : ""}
+                  {formatProgramPeriod(p)}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
