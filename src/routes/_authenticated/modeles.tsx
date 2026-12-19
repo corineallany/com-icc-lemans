@@ -120,6 +120,14 @@ function Modeles() {
   const models = useQuery(programModelsQuery),
     poles = useQuery(polesQuery),
     qc = useQueryClient();
+  const archivedPoles = useQuery({
+    queryKey: ["archived-poles-for-models"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("poles").select("id, name").eq("deleted", false).eq("archived", true);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const { member } = useCurrentRole();
   const permissions = useProgramEditorPermissions();
   const isStaff = !!permissions.data && permissions.data.model_scope !== "interdit" && (['tous', 'all'].includes(permissions.data.model_scope) || permissions.data.model_poles.length > 0);
@@ -130,7 +138,10 @@ function Modeles() {
     start: string;
     until: string;
   } | null>(null);
-  const poleName = new Map((poles.data ?? []).map((p) => [p.id, p.name]));
+  const poleName = new Map([
+    ...(poles.data ?? []).map((p) => [p.id, p.name] as const),
+    ...(archivedPoles.data ?? []).map((p: { id: string; name: string }) => [p.id, `${p.name} (archivé)`] as const),
+  ]);
   const activePoles = (poles.data ?? []).filter((p) => !p.archived);
   const rows = (models.data ?? []).filter((m) => (arch ? m.archived : !m.archived));
   const refresh = () => qc.invalidateQueries({ queryKey: ["program-models"] });
@@ -186,13 +197,9 @@ function Modeles() {
           p_dates: dates,
         });
         if (error) throw error;
-      } else if (v.id) {
-        // Une modification synchronise les occurrences existantes sans en créer de nouvelles.
-        const { error } = await (supabase as any).rpc("sync_program_model_occurrences", {
-          p_model_id: modelId,
-        });
-        if (error) throw error;
       }
+      // Modifier un modèle ne touche jamais aux programmes déjà créés :
+      // aucune synchronisation, génération d’occurrences ou notification ici.
       await logAction({
         action: v.id ? "modele_modifie" : "modele_cree",
         entity: "program_model",
@@ -201,8 +208,8 @@ function Modeles() {
         actorName: member?.full_name,
       });
     },
-    onSuccess: () => {
-      toast.success(v.id ? "Modèle modifié : occurrences existantes actualisées" : "Modèle enregistré et planning actualisé");
+    onSuccess: (_data, variables) => {
+      toast.success(variables.id ? "Modèle modifié. Les programmes existants restent inchangés." : "Modèle enregistré et planning actualisé");
       setDraft(null);
       refresh();
       qc.invalidateQueries({ queryKey: ["programs"] });
@@ -357,7 +364,7 @@ function Modeles() {
                     <div className="flex flex-wrap gap-1">
                       {arr(m.poles).map((pid) => (
                         <Badge key={pid} variant="outline">
-                          {poleName.get(pid) ?? pid}
+                          {poleName.get(pid) ?? "Pôle archivé ou indisponible"}
                         </Badge>
                       ))}
                     </div>
