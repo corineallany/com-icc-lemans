@@ -168,9 +168,9 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
   const activePoles = useMemo(() => (poles.data ?? []).filter((p) => !p.archived), [poles.data]);
   async function edit(p: ProgramWithDetails) {
     const map: Record<string, PoleDraft> = {};
-    p.assignments.forEach(
-      (a) => (map[a.pole_id] = { selected: true }),
-    );
+    p.assignments.forEach((a) => {
+      if (activePoles.some((pole) => pole.id === a.pole_id)) map[a.pole_id] = { selected: true };
+    });
     setPendingFiles([]);
     const t = supabase as any;
     const dayRes = await t.from("program_days").select("id,service_date").eq("program_id", p.id);
