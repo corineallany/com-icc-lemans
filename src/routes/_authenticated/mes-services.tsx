@@ -14,9 +14,7 @@ import {
   membersQuery,
   polesQuery,
   programsQuery,
-  RESPONSE_LABEL,
   solicitationsQuery,
-  STATUS_LABEL,
 } from "@/lib/icc";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,7 +133,6 @@ function MesServices() {
     title: string;
     date: string | null;
     meta: string;
-    status: string;
   };
 
   const rows: Row[] = [
@@ -150,8 +147,7 @@ function MesServices() {
         id: p.id,
         title: p.title,
         date: p.start_date,
-        meta: `${STATUS_LABEL[p.status] ?? p.status}${myPoles.length ? ` · ${myPoles.join(", ")}` : ""}`,
-        status: response ? RESPONSE_LABEL[response.status] : "À confirmer",
+        meta: myPoles.join(", "),
       };
     }),
     ...mySolicitations.map((s) => ({
@@ -161,7 +157,6 @@ function MesServices() {
       title: s.event_name ?? "Sollicitation ponctuelle",
       date: s.event_date,
       meta: s.requester ? `Demandé par ${s.requester}` : "Sollicitation ponctuelle",
-      status: STATUS_LABEL[s.status] ?? s.status,
     })),
   ].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
 
@@ -217,10 +212,9 @@ function MesServices() {
                     ) : null}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatDate(row.date)} · {row.meta}
+                    {formatDate(row.date)}{row.meta ? ` · ${row.meta}` : ""}
                   </p>
                 </div>
-                <Badge variant="outline">{row.status}</Badge>
               </div>
 
               <div className="mt-3 flex flex-wrap gap-2">
