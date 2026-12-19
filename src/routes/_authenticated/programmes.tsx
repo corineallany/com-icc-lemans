@@ -2,13 +2,28 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { AppShell, EmptyState } from "@/components/AppShell";
-import { formatDate, programsQuery } from "@/lib/icc";
+import { programsQuery } from "@/lib/icc";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/programmes")({ component: Programmes });
+
+const formatProgramDateLong = (value?: string | null) => value ? new Date(`${value}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+const formatProgramTime = (value?: string | null) => value ? `${value.slice(0, 2)}h${value.slice(3, 5) === "00" ? "" : value.slice(3, 5)}` : "";
+const formatProgramPeriod = (p: any) => {
+  const start = p.start_date;
+  const end = p.end_date || start;
+  if (!start) return "Date à définir";
+  const startDate = formatProgramDateLong(start);
+  const endDate = formatProgramDateLong(end);
+  const startAt = formatProgramTime(p.start_time);
+  const endAt = formatProgramTime(p.end_time);
+  if (end !== start) return `Du ${startDate}${startAt ? ` à ${startAt}` : ""} au ${endDate}${endAt ? ` à ${endAt}` : ""}`;
+  if (startAt && endAt) return `${startDate} · ${startAt}–${endAt}`;
+  return `${startDate}${startAt ? ` · ${startAt}` : ""}`;
+};
 
 function Programmes() {
   const programs = useQuery(programsQuery);
@@ -22,7 +37,7 @@ function Programmes() {
     <div className="mb-4"><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un programme…" /></div>
     {rows.length ? <div className="divide-y rounded-xl border bg-card">
       {rows.map((p: any) => <Link key={p.id} to="/programme/$id" params={{ id: p.id }} className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-muted/40">
-        <span className="min-w-0"><b className="block truncate text-icc-violet">{p.title}</b><span className="mt-1 block text-xs text-muted-foreground">{p.start_date ? formatDate(p.start_date) : "Date à définir"}{p.start_time ? " · " + p.start_time.slice(0,5) : ""}{p.location ? " · " + p.location : ""}</span></span>
+        <span className="min-w-0"><b className="block truncate text-icc-violet">{p.title}</b><span className="mt-1 block text-xs text-muted-foreground">{formatProgramPeriod(p)}{p.location ? " · " + p.location : ""}</span></span>
         <span className="shrink-0 text-muted-foreground" aria-hidden="true">›</span>
       </Link>)}
     </div> : <EmptyState title="Aucun programme" description="Aucun programme ne correspond à cette recherche." />}
