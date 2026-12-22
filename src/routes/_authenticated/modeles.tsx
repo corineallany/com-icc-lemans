@@ -191,9 +191,9 @@ function Modeles() {
         if (error) throw error;
       }
       setDraft((current) => (current ? { ...current, id: modelId } : current));
-      if (dates.length) {
-        // La génération est additive et idempotente : seules les occurrences absentes sont créées.
-        // Les programmes déjà présents (dates, horaires, affectations et contenu) ne sont jamais remplacés.
+      // Une modification met à jour le modèle uniquement. La génération des occurrences
+      // est réservée à la création initiale d’un nouveau modèle.
+      if (!v.id && dates.length) {
         const { error } = await (supabase as any).rpc("generate_model_programs", {
           p_model_id: modelId,
           p_dates: dates,
