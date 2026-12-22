@@ -27,13 +27,27 @@ const formatProgramPeriod = (p: any) => {
 function Programmes() {
   const programs = useQuery(programsQuery);
   const [search, setSearch] = useState("");
+  const [period, setPeriod] = useState<"past" | "today" | "upcoming">("upcoming");
+  const today = useMemo(() => {
+    const d = new Date();
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  }, []);
   const rows = useMemo(() => (Array.isArray(programs.data) ? programs.data : [])
     .filter((p: any) => !!p && !p.deleted && !p.archived)
-    .filter((p: any) => !search.trim() || [p.title, p.location, p.description].some((v: any) => String(v ?? "").toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"))))
-    .sort((a: any, b: any) => String(b.start_date ?? "").localeCompare(String(a.start_date ?? "")) || String(a.start_time ?? "").localeCompare(String(b.start_time ?? ""))), [programs.data, search]);
+    .filter((p: any) => !search.trim() || [p.title, p.location, p.description].some((v: any) => String(v ?? "").toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr")))), [programs.data, search]);
+  const periodCounts = useMemo(() => ({
+    past: rows.filter((p: any) => p.start_date && p.start_date < today).length,
+    today: rows.filter((p: any) => p.start_date === today).length,
+    upcoming: rows.filter((p: any) => !p.start_date || p.start_date > today).length,
+  }), [rows, today]);
+  const visibleRows = useMemo(() => rows
+    .filter((p: any) => period === "past" ? !!p.start_date && p.start_date < today : period === "today" ? p.start_date === today : !p.start_date || p.start_date > today)
+    .sort((a: any, b: any) => period === "past"
+      ? String(b.start_date ?? "").localeCompare(String(a.start_date ?? "")) || String(a.start_time ?? "").localeCompare(String(b.start_time ?? ""))
+      : String(a.start_date ?? "").localeCompare(String(b.start_date ?? "")) || String(a.start_time ?? "").localeCompare(String(b.start_time ?? ""))), [rows, period, today]);
   const monthGroups = useMemo(() => {
     const groups = new Map<string, { year: string; month: string; items: any[] }>();
-    rows.forEach((p: any) => {
+    visibleRows.forEach((p: any) => {
       const date = String(p.start_date ?? "");
       const key = date ? date.slice(0, 7) : "sans-date";
       if (!groups.has(key)) {
@@ -42,12 +56,17 @@ function Programmes() {
       }
       groups.get(key)?.items.push(p);
     });
-    return [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [rows]);
+    return [...groups.entries()].sort((a, b) => period === "past" ? b[0].localeCompare(a[0]) : a[0].localeCompare(b[0]));
+  }, [visibleRows, period]);
   if (programs.isLoading) return <AppShell title="Programme"><Skeleton className="h-40 rounded-xl" /></AppShell>;
   if (programs.isError) return <AppShell title="Programme"><EmptyState title="Impossible de charger les programmes" description="Réessaie dans quelques instants. Si le problème persiste, contacte l’administrateur." /></AppShell>;
   return <AppShell title="Programme" subtitle="Tous les programmes, du plus récent au plus ancien." actions={<Button asChild size="sm"><Link to="/administration" search={{ newProgram: "1" } as any}>＋ Nouveau programme</Link></Button>}>
-    <div className="mb-4"><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un programme…" /></div>
+    <div className="mb-3"><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un programme…" /></div>
+    <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filtrer les programmes">
+      <Button size="sm" variant={period === "past" ? "default" : "outline"} onClick={() => setPeriod("past")}>Passés ({periodCounts.past})</Button>
+      <Button size="sm" variant={period === "today" ? "default" : "outline"} onClick={() => setPeriod("today")}>Aujourd’hui ({periodCounts.today})</Button>
+      <Button size="sm" variant={period === "upcoming" ? "default" : "outline"} onClick={() => setPeriod("upcoming")}>À venir ({periodCounts.upcoming})</Button>
+    </div>
     {monthGroups.length > 0 ? <div className="space-y-3">
       {monthGroups.map(([key, group]) => {
         const items = Array.isArray(group?.items) ? group.items : [];
@@ -64,6 +83,6 @@ function Programmes() {
           </div>
         </details>;
       })}
-    </div> : <EmptyState title="Aucun programme" description="Aucun programme ne correspond à cette recherche." />}
+    </div> : <EmptyState title={period === "past" ? "Aucun programme passé" : period === "today" ? "Aucun programme aujourd’hui" : "Aucun programme à venir"} description="Aucun programme ne correspond à cette recherche dans cette période." />}
   </AppShell>;
 }
