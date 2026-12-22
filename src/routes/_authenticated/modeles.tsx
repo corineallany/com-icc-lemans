@@ -133,6 +133,9 @@ function Modeles() {
   const isStaff = !!permissions.data && permissions.data.model_scope !== "interdit" && (['tous', 'all'].includes(permissions.data.model_scope) || permissions.data.model_poles.length > 0);
   const [draft, setDraft] = useState<Draft | null>(null),
     [arch, setArch] = useState(false);
+  const [propagationOpen, setPropagationOpen] = useState(false);
+  const [propagationScope, setPropagationScope] = useState<"future" | "past" | "from_date" | "model_only">("future");
+  const [propagationDate, setPropagationDate] = useState("");
   const [generation, setGeneration] = useState<{
     model: ProgramModel;
     start: string;
@@ -148,7 +151,7 @@ function Modeles() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["program-models"] });
 
   const save = useMutation({
-    mutationFn: async (v: Draft) => {
+    mutationFn: async ({ v, scope, fromDate }: { v: Draft; scope: "future" | "past" | "from_date" | "model_only"; fromDate?: string }) => {
       const name = v.name.trim();
       if (!name) throw new Error("Le nom du modèle est obligatoire.");
       const dates = recurrenceDates(
@@ -182,10 +185,31 @@ function Modeles() {
       };
       const table: any = supabase.from("program_models");
       if (v.id) {
-        const current = modelAny((models.data ?? []).find((m) => m.id === v.id)!);
+        const currentModel = (models.data ?? []).find((m) => m.id === v.id);
+        if (!currentModel) throw new Error("Le modèle n’a pas pu être rechargé. Actualisez la page puis réessayez.");
+        const current = modelAny(currentModel);
         payload.version = Number(current?.version || 1) + 1;
+        const oldSnapshot = {
+          name: current.name ?? "",
+          description: current.description ?? "",
+          program_type: current.program_type ?? "",
+          format: current.format ?? "",
+          audience: current.audience ?? "",
+          tasks: current.tasks ?? "",
+          poles: current.poles ?? [],
+          schedule: current.schedule ?? {},
+          notification_rules: current.notification_rules ?? [],
+        };
         const { error } = await table.update(payload).eq("id", v.id);
         if (error) throw error;
+        const { error: propagationError } = await (supabase as any).rpc("propagate_program_model_changes", {
+          p_model_id: v.id,
+          p_old: oldSnapshot,
+          p_new: payload,
+          p_scope: scope,
+          p_from_date: scope === "from_date" ? fromDate : null,
+        });
+        if (propagationError) throw propagationError;
       } else {
         const { error } = await table.insert({ id: modelId, version: 1, ...payload });
         if (error) throw error;
@@ -429,6 +453,43 @@ function Modeles() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={propagationOpen} onOpenChange={setPropagationOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Appliquer les modifications du modèle</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">Choisissez les programmes concernés. Aucun nouveau programme ne sera créé. Les champs modifiés manuellement dans une occurrence seront conservés.</p>
+            <div className="space-y-2">
+              {([
+                ["future", "Uniquement les occurrences à venir"],
+                ["past", "Toutes les anciennes occurrences, depuis le début"],
+                ["from_date", "Les anciennes occurrences à partir d’une date"],
+                ["model_only", "Modifier le modèle uniquement, sans toucher aux occurrences"],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2 rounded-lg border p-3 text-sm">
+                  <input type="radio" name="model-propagation-scope" checked={propagationScope === value} onChange={() => setPropagationScope(value)} className="mt-0.5" />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            {propagationScope === "from_date" ? (
+              <Field label="À partir du">
+                <Input type="date" value={propagationDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPropagationDate(e.target.value)} />
+              </Field>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPropagationOpen(false)}>Annuler</Button>
+            <Button disabled={save.isPending || (propagationScope === "from_date" && !propagationDate)} onClick={() => {
+              if (!draft) return;
+              setPropagationOpen(false);
+              save.mutate({ v: draft, scope: propagationScope, fromDate: propagationDate });
+            }}>Confirmer et enregistrer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={!!draft} onOpenChange={(o) => { if (!o) setDraft(null); }}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{draft?.id ? "Modifier le modèle" : "Nouveau modèle"}</DialogTitle></DialogHeader>
@@ -557,7 +618,16 @@ function Modeles() {
           ) : null}
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDraft(null)}>Annuler</Button>
-            <Button disabled={save.isPending} onClick={() => draft && save.mutate(draft)}>Enregistrer</Button>
+            <Button disabled={save.isPending} onClick={() => {
+              if (!draft) return;
+              if (draft.id) {
+                setPropagationScope("future");
+                setPropagationDate("");
+                setPropagationOpen(true);
+              } else {
+                save.mutate({ v: draft, scope: "model_only" });
+              }
+            }}>Enregistrer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
