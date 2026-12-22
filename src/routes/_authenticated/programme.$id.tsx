@@ -243,20 +243,20 @@ function ProgramSheet() {
       if (!periodIds.length) return [];
       const [slotsRes, assignmentsRes] = await Promise.all([
         db.from("autonomous_service_slots").select("id,period_id,starts_at,ends_at,notes").in("period_id", periodIds).order("starts_at"),
-        db.from("autonomous_service_assignments").select("id,period_id,slot_id,user_id,status").in("period_id", periodIds).in("status", ["confirmed", "completed"]),
+        db.from("autonomous_service_assignments").select("id,period_id,slot_id,user_id,member_id,status").in("period_id", periodIds).in("status", ["confirmed", "completed"]),
       ]);
       if (slotsRes.error || assignmentsRes.error) throw slotsRes.error || assignmentsRes.error;
       const start = program!.start_date;
       const end = program!.end_date ?? start;
       const models = new Map((modelsRes.data ?? []).map((m: any) => [m.id, m.name]));
-      const names = new Map((membersRes.data ?? []).map((m: any) => [m.auth_user_id, m.full_name]));
+      const names = new Map((membersRes.data ?? []).flatMap((m: any) => [[m.id, m.full_name], ...(m.auth_user_id ? [[m.auth_user_id, m.full_name]] : [])]));
       return (slotsRes.data ?? []).filter((slot: any) => {
         const date = String(slot.starts_at).slice(0, 10);
         return focusDate ? date === focusDate : date >= start && date <= end;
       }).map((slot: any) => ({
         ...slot,
         serviceName: models.get(periods.find((p: any) => p.id === slot.period_id)?.model_id) ?? "Service autonome",
-        people: (assignmentsRes.data ?? []).filter((a: any) => a.slot_id === slot.id).map((a: any) => names.get(a.user_id) ?? "Équipier"),
+        people: (assignmentsRes.data ?? []).filter((a: any) => a.slot_id === slot.id).map((a: any) => names.get(a.member_id ?? a.user_id) ?? "Équipier"),
       }));
     },
   });
