@@ -22,7 +22,13 @@ const dateKey = (value: string) => {
   const d = new Date(value);
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 };
-const monthLabel = (month: string) => new Date(month + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+const monthLabel = (month: string) => /^\\d{4}-(0[1-9]|1[0-2])$/.test(month) ? new Date(month + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "Mois non sélectionné";
+const shiftMonth = (value: string, delta: number) => {
+  const base = /^\\d{4}-(0[1-9]|1[0-2])$/.test(value) ? new Date(value + "-01T12:00:00") : new Date();
+  base.setDate(1);
+  base.setMonth(base.getMonth() + delta);
+  return [base.getFullYear(), String(base.getMonth() + 1).padStart(2, "0")].join("-");
+};
 const prettyDate = (day: string) => new Date(day + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 function ServicesAutonomes() {
@@ -154,6 +160,7 @@ function ServicesAutonomes() {
   const createPlanning = useMutation({
     mutationFn: async () => {
       if (!canManage) throw new Error("Seuls les responsables autorisés peuvent créer un planning.");
+      if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Choisis un mois valide.");
       if (!serviceId) throw new Error("Choisis le service concerné.");
       if (!selectedDates.length) throw new Error("Sélectionne au moins une date dans le calendrier.");
       if (!selectedPeople.length) throw new Error("Sélectionne au moins une personne.");
@@ -343,12 +350,14 @@ function ServicesAutonomes() {
   };
 
   const calendarMonth = (view === "calendar" || view === "graphisme") && activePeriod ? monthKey(activePeriod.planning_month ?? activePeriod.starts_on) : month;
-  const daysCount = new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate();
-  const firstOffset = (new Date(calendarMonth + "-01T12:00:00").getDay() + 6) % 7;
-  const calendarDays = [...Array(firstOffset).fill(null), ...Array.from({ length: daysCount }, (_, i) => {
+  // Un champ type="month" peut être vidé. Protéger les calculs pour éviter Array.from({ length: NaN }).
+  const validCalendarMonth = /^\\d{4}-(0[1-9]|1[0-2])$/.test(calendarMonth);
+  const daysCount = validCalendarMonth ? new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate() : 0;
+  const firstOffset = validCalendarMonth ? (new Date(calendarMonth + "-01T12:00:00").getDay() + 6) % 7 : 0;
+  const calendarDays = validCalendarMonth ? [...Array(firstOffset).fill(null), ...Array.from({ length: daysCount }, (_, i) => {
     const d = i + 1;
     return calendarMonth + "-" + String(d).padStart(2, "0");
-  })];
+  })] : [];
   const serviceName = (models.data ?? []).find((m: any) => m.id === (activePeriod?.model_id || serviceId))?.name ?? "Service";
 
 
@@ -445,7 +454,7 @@ function ServicesAutonomes() {
     {view === "create" && <div className="space-y-4">
       <Button variant="ghost" onClick={() => goBackView("home")}>← Retour</Button>
       <Card><CardHeader><CardTitle>Créer un planning</CardTitle></CardHeader><CardContent className="space-y-4">
-        <div><Label>Mois</Label><Input type="month" value={month} onChange={(e) => { setMonth(e.target.value); setGraphismeMonth(e.target.value); setSelectedDates([]); }}/></div>
+        <div><Label>Mois à planifier</Label><div className="mt-1 flex items-center gap-2"><Button type="button" size="icon" variant="outline" aria-label="Mois précédent" onClick={() => { const next = shiftMonth(month, -1); setMonth(next); setGraphismeMonth(next); setSelectedDates([]); }}>←</Button><Input aria-label="Mois du planning" type="month" value={month} onChange={(e) => { setMonth(e.target.value); setGraphismeMonth(e.target.value); setSelectedDates([]); }}/><Button type="button" size="icon" variant="outline" aria-label="Mois suivant" onClick={() => { const next = shiftMonth(month, 1); setMonth(next); setGraphismeMonth(next); setSelectedDates([]); }}>→</Button></div><p className="mt-1 text-xs text-muted-foreground">Tu peux préparer n’importe quel mois à venir, y compris toute l’année 2027 et au-delà.</p></div>
         <div><Label>Service concerné</Label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3" value={serviceId} onChange={(e) => { setServiceId(e.target.value); setSelectedDates([]); }}><option value="">Choisir un service…</option>{(models.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
         {serviceId && graphismeModel?.id === serviceId ? <div className="space-y-3 rounded-lg border p-3"><p className="text-sm text-muted-foreground">Le Graphisme récupère automatiquement les programmes du Planning général pour le mois choisi. Tu pourras ensuite répartir les réalisations entre les personnes et ajouter les consignes.</p>{existingPeriod && <p className="text-sm text-muted-foreground">Un planning Graphisme existe déjà pour ce mois : l’actualisation le mettra à jour sans effacer les affectations ni les consignes.</p>}<Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => { setGraphismeMonth(month); syncGraphisme.mutate(); }}>{syncGraphisme.isPending ? "Synchronisation…" : existingPeriod ? "Actualiser le planning Graphisme" : "Créer le planning Graphisme"}</Button></div> : existingPeriod ? <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><b>Un planning existe déjà pour ce service et ce mois.</b><p className="mt-1">Tu peux l'ouvrir pour le consulter ou le modifier.</p><Button className="mt-3" onClick={() => { setActivePeriodId(existingPeriod.id); navigateView("calendar"); }}>Ouvrir le planning existant</Button></div> : serviceId && <>
           <div><div className="mb-2 flex items-center justify-between"><Label>Dates de service</Label><span className="text-xs text-muted-foreground">{selectedDates.length} date(s) sélectionnée(s)</span></div>
@@ -453,7 +462,7 @@ function ServicesAutonomes() {
             <div className="grid grid-cols-7 gap-1">{calendarDays.map((day: any, i: number) => day ? <button key={day} onClick={() => setSelectedDates((old) => old.includes(day) ? old.filter((x) => x !== day) : [...old, day])} className={"min-h-11 rounded-lg border text-sm " + (selectedDates.includes(day) ? "border-primary bg-primary text-primary-foreground" : isWeekendDay(day) ? "border-emerald-200 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100" : "bg-background hover:bg-muted")}>{Number(day.slice(-2))}</button> : <div key={"blank" + i}/>)}</div>
           </div>
           <div><Label>Personnes de service</Label><div className="mt-2 max-h-64 space-y-2 overflow-auto rounded-lg border p-3">{allowedMembers.map((m: any) => <label key={m.auth_user_id} className="flex items-center gap-3 py-1 text-sm"><input type="checkbox" checked={selectedPeople.includes(m.auth_user_id)} disabled={m.status !== "active" && !selectedPeople.includes(m.auth_user_id)} onChange={(e) => setSelectedPeople((old) => e.target.checked ? [...old, m.auth_user_id] : old.filter((x) => x !== m.auth_user_id))}/>{m.full_name}{m.status !== "active" ? " · Inactif" : ""}</label>)}{allowedMembers.length === 0 && <p className="text-sm text-muted-foreground">Aucun membre actif associé à ce service.</p>}</div></div>
-          <Button disabled={createPlanning.isPending || !selectedDates.length || !selectedPeople.length} onClick={() => createPlanning.mutate()}>{createPlanning.isPending ? "Enregistrement…" : "Enregistrer le planning"}</Button>
+          <Button disabled={!validCalendarMonth || createPlanning.isPending || !selectedDates.length || !selectedPeople.length} onClick={() => createPlanning.mutate()}>{createPlanning.isPending ? "Enregistrement…" : "Enregistrer le planning"}</Button>
         </>}
       </CardContent></Card>
     </div>}
