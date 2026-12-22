@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ICC_LOGO_DATA_URL } from "@/lib/icc-logo";
 
 function appHref(path = "/tableau-de-bord") {
   const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
@@ -36,7 +37,7 @@ export function AppShell({
       <header className="sticky top-0 z-50 bg-icc-violet text-white shadow-lg">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <a href={appHref()} className="flex items-center gap-3 text-left">
-            <span className="rounded-xl bg-icc-yellow px-3 py-2 text-lg font-black tracking-wide text-icc-violet shadow md:text-xl">ICC</span>
+            <span className="flex size-10 items-center justify-center overflow-visible md:size-12"><img src={ICC_LOGO_DATA_URL} alt="Logo ICC" className="size-full object-contain" /></span>
             <span className="leading-none">
               <span className="block text-lg font-black tracking-[.08em] text-white md:text-xl">LE MANS</span>
               <span className="mt-1 block text-[8px] font-semibold tracking-wide text-white/75 md:text-[9px]">Communication • Organisation • Service</span>
