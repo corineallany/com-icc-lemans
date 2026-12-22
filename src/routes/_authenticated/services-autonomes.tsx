@@ -367,7 +367,7 @@ function ServicesAutonomes() {
       status: slot.program_status === "cancelled" ? "ANNULÉ" : slot.program_status === "moved" ? "REPORTÉ" : slot.program_status === "removed" ? "RETIRÉ" : "",
       deadline: slot.deadline_at ? new Date(slot.deadline_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "",
     }));
-    const html = buildAutonomousCalendarHtml({ service: "Graphisme", month: calendarMonth, entries, documentLabel: "Planning Graphisme" });
+    const html = buildAutonomousCalendarHtml({ service: "Graphisme", month: calendarMonth, entries, documentLabel: "Planning" });
     const popup = window.open("", "_blank");
     if (!popup) { toast.error("Autorise les fenêtres pop-up pour exporter le planning."); return; }
     popup.document.open(); popup.document.write(html); popup.document.close();
@@ -383,7 +383,7 @@ function ServicesAutonomes() {
       service: serviceName,
       month: calendarMonth,
       entries,
-      documentLabel: "Planning de service autonome",
+      documentLabel: "Planning",
     });
     const popup = window.open("", "_blank");
     if (!popup) { toast.error("Autorise les fenêtres pop-up pour exporter le planning."); return; }
