@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentRole } from "@/hooks/useAuth";
 import { programsQuery } from "@/lib/icc";
-import { buildIccMatrixHtml } from "@/lib/planning-print";
+import { buildAutonomousCalendarHtml } from "@/lib/planning-print";
 
 export const Route = createFileRoute("/_authenticated/services-autonomes")({ component: ServicesAutonomes });
 
@@ -358,45 +358,31 @@ function ServicesAutonomes() {
   };
   const printGraphisme = () => {
     const graphSlots = (slots.data ?? []).filter((slot: any) => !!slot.program_id).sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
-    const programsById = new Map((programs.data ?? []).map((p: any) => [String(p.id), p]));
-    const columns = [...new Set(graphSlots.map((s: any) => s.program_id))].map((id: string) => ({
-      id, title: (programsById.get(String(id)) as any)?.title ?? graphSlots.find((s: any) => s.program_id === id)?.label ?? "Programme",
+    if (!graphSlots.length) { toast.info("Aucun programme synchronisé pour ce mois."); return; }
+    const entries = graphSlots.map((slot: any) => ({
+      date: dateKey(slot.starts_at),
+      title: slot.label ?? "Programme",
+      names: namesFor(slot.id),
+      notes: slot.notes ? "Consignes : " + slot.notes : "",
+      status: slot.program_status === "cancelled" ? "ANNULÉ" : slot.program_status === "moved" ? "REPORTÉ" : slot.program_status === "removed" ? "RETIRÉ" : "",
+      deadline: slot.deadline_at ? new Date(slot.deadline_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "",
     }));
-    const dates = [...new Set(graphSlots.map((s: any) => dateKey(s.starts_at)))].sort();
-    const rows = dates.map(day => ({
-      date: prettyDate(day),
-      cells: columns.map(col => {
-        const slot = graphSlots.find((s: any) => s.program_id === col.id && dateKey(s.starts_at) === day);
-        if (!slot) return [];
-        if (slot.program_status === "cancelled") return ["ANNULÉ"];
-        if (slot.program_status === "moved") return [...namesFor(slot.id), "REPORTÉ"];
-        if (slot.program_status === "removed") return [...namesFor(slot.id), "RETIRÉ"];
-        return [...namesFor(slot.id), ...(slot.notes ? ["Consignes : " + slot.notes] : [])];
-      }),
-    }));
-    if (!columns.length) { toast.info("Aucun programme synchronisé pour ce mois."); return; }
-    const html = buildIccMatrixHtml({ service: "Graphisme", monthLabel: monthLabel(calendarMonth), month: calendarMonth, columns: columns.map(c => c.title), rows, documentLabel: "Planning Graphisme" });
+    const html = buildAutonomousCalendarHtml({ service: "Graphisme", month: calendarMonth, entries, documentLabel: "Planning Graphisme" });
     const popup = window.open("", "_blank");
     if (!popup) { toast.error("Autorise les fenêtres pop-up pour exporter le planning."); return; }
     popup.document.open(); popup.document.write(html); popup.document.close();
   };
 
   const printPlanning = () => {
-    const rows = (slots.data ?? []).map((slot: any) => ({
-      day: dateKey(slot.starts_at), names: namesFor(slot.id), notes: slot.notes ?? "",
-    })).sort((a: any, b: any) => a.day.localeCompare(b.day));
-    const month = calendarMonth;
-    const label = monthLabel(month);
-    const matrixRows = rows.map((row: any) => ({
-      date: prettyDate(row.day),
-      cells: [[...row.names, ...(row.notes ? ["Consignes : " + row.notes] : [])]],
-    }));
-    const html = buildIccMatrixHtml({
+    const entries = (slots.data ?? []).map((slot: any) => ({
+      date: dateKey(slot.starts_at),
+      names: namesFor(slot.id),
+      notes: slot.notes ?? "",
+    })).sort((a: any, b: any) => a.date.localeCompare(b.date));
+    const html = buildAutonomousCalendarHtml({
       service: serviceName,
-      monthLabel: label,
-      month,
-      columns: ["Personnes affectées et consignes"],
-      rows: matrixRows,
+      month: calendarMonth,
+      entries,
       documentLabel: "Planning de service autonome",
     });
     const popup = window.open("", "_blank");
