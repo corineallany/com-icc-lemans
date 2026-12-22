@@ -374,11 +374,26 @@ function ServicesAutonomes() {
   };
 
   const printPlanning = () => {
-    const entries = (slots.data ?? []).map((slot: any) => ({
-      date: dateKey(slot.starts_at),
-      names: namesFor(slot.id),
-      notes: slot.notes ?? "",
-    })).sort((a: any, b: any) => a.date.localeCompare(b.date));
+    const isReels = /réels|reels/i.test(serviceName);
+    const entries = (slots.data ?? []).flatMap((slot: any) => {
+      const date = dateKey(slot.starts_at);
+      const names = namesFor(slot.id);
+      const notes = slot.notes ?? "";
+      if (!isReels || !names.length) return [{ date, names, notes }];
+      // Pour les Réels, une affectation représente toute la semaine éditoriale,
+      // du dimanche au samedi : on répète les personnes dans chaque case.
+      const sunday = new Date(date + "T12:00:00");
+      sunday.setDate(sunday.getDate() - sunday.getDay());
+      return Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(sunday);
+        day.setDate(sunday.getDate() + index);
+        return {
+          date: day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0"),
+          names,
+          notes,
+        };
+      });
+    }).sort((a: any, b: any) => a.date.localeCompare(b.date));
     const html = buildAutonomousCalendarHtml({
       service: serviceName,
       month: calendarMonth,
