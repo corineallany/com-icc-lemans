@@ -172,9 +172,15 @@ export function AdminProgrammes({ openNewOnMount = false }: { openNewOnMount?: b
       return start <= today && end >= today;
     });
     const upcoming = activePrograms.filter((p) => (p.start_date || "") > today);
-    const byStart = (a: ProgramWithDetails, b: ProgramWithDetails) =>
-      (a.start_date || "").localeCompare(b.start_date || "") || a.title.localeCompare(b.title, "fr");
-    return { past: [...past].sort((a, b) => byStart(b, a)), today: todayPrograms.sort(byStart), upcoming: upcoming.sort(byStart) };
+    const byDateAndTime = (a: ProgramWithDetails, b: ProgramWithDetails) =>
+      (a.start_date || "").localeCompare(b.start_date || "") ||
+      (a.start_time || "99:99").localeCompare(b.start_time || "99:99") ||
+      a.title.localeCompare(b.title, "fr");
+    const pastByDate = (a: ProgramWithDetails, b: ProgramWithDetails) =>
+      (b.start_date || "").localeCompare(a.start_date || "") ||
+      (a.start_time || "99:99").localeCompare(b.start_time || "99:99") ||
+      a.title.localeCompare(b.title, "fr");
+    return { past: [...past].sort(pastByDate), today: todayPrograms.sort(byDateAndTime), upcoming: upcoming.sort(byDateAndTime) };
   }, [activePrograms, today]);
   const visiblePrograms = programsByPeriod[programPeriod];
   const activePoles = useMemo(() => (poles.data ?? []).filter((p) => !p.archived), [poles.data]);
