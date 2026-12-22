@@ -22,9 +22,9 @@ const dateKey = (value: string) => {
   const d = new Date(value);
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 };
-const monthLabel = (month: string) => /^\\d{4}-(0[1-9]|1[0-2])$/.test(month) ? new Date(month + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "Mois non sélectionné";
+const monthLabel = (month: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? new Date(month + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "Mois non sélectionné";
 const shiftMonth = (value: string, delta: number) => {
-  const base = /^\\d{4}-(0[1-9]|1[0-2])$/.test(value) ? new Date(value + "-01T12:00:00") : new Date();
+  const base = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? new Date(value + "-01T12:00:00") : new Date();
   base.setDate(1);
   base.setMonth(base.getMonth() + delta);
   return [base.getFullYear(), String(base.getMonth() + 1).padStart(2, "0")].join("-");
@@ -160,7 +160,7 @@ function ServicesAutonomes() {
   const createPlanning = useMutation({
     mutationFn: async () => {
       if (!canManage) throw new Error("Seuls les responsables autorisés peuvent créer un planning.");
-      if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Choisis un mois valide.");
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Choisis un mois valide.");
       if (!serviceId) throw new Error("Choisis le service concerné.");
       if (!selectedDates.length) throw new Error("Sélectionne au moins une date dans le calendrier.");
       if (!selectedPeople.length) throw new Error("Sélectionne au moins une personne.");
@@ -212,7 +212,7 @@ function ServicesAutonomes() {
   const syncGraphisme = useMutation({
     mutationFn: async () => {
       if (!canManage || !graphismeModel) throw new Error("Tu n'as pas les droits pour gérer le Graphisme.");
-      if (!/^\\d{4}-\\d{2}$/.test(graphismeMonth)) throw new Error("Choisis un mois valide.");
+      if (!/^\d{4}-\d{2}$/.test(graphismeMonth)) throw new Error("Choisis un mois valide.");
       const first = graphismeMonth + "-01";
       const lastDay = dateKey(new Date(Number(graphismeMonth.slice(0, 4)), Number(graphismeMonth.slice(5, 7)), 0).toISOString());
       let targetPeriod = (periods.data ?? []).find((p: any) => p.model_id === graphismeModel.id && monthKey(p.planning_month ?? p.starts_on) === graphismeMonth);
@@ -351,7 +351,7 @@ function ServicesAutonomes() {
 
   const calendarMonth = (view === "calendar" || view === "graphisme") && activePeriod ? monthKey(activePeriod.planning_month ?? activePeriod.starts_on) : month;
   // Un champ type="month" peut être vidé. Protéger les calculs pour éviter Array.from({ length: NaN }).
-  const validCalendarMonth = /^\\d{4}-(0[1-9]|1[0-2])$/.test(calendarMonth);
+  const validCalendarMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(calendarMonth);
   const daysCount = validCalendarMonth ? new Date(Number(calendarMonth.slice(0, 4)), Number(calendarMonth.slice(5, 7)), 0).getDate() : 0;
   const firstOffset = validCalendarMonth ? (new Date(calendarMonth + "-01T12:00:00").getDay() + 6) % 7 : 0;
   const calendarDays = validCalendarMonth ? [...Array(firstOffset).fill(null), ...Array.from({ length: daysCount }, (_, i) => {
