@@ -95,7 +95,7 @@ function ServicesAutonomes() {
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("members").select("id,auth_user_id,full_name,status,deleted").order("full_name");
       if (error) throw error;
-      return (data ?? []).filter((m: any) => !m.deleted && !!m.auth_user_id);
+      return (data ?? []).filter((m: any) => !m.deleted);
     },
   });
   const memberPoles = useQuery({
@@ -160,7 +160,8 @@ function ServicesAutonomes() {
   });
 
   const activeAssignmentsFor = (slotId: string) => (assignments.data ?? []).filter((a: any) => a.slot_id === slotId && a.status === "confirmed");
-  const namesFor = (slotId: string) => activeAssignmentsFor(slotId).map((a: any) => allowedMembers.find((m: any) => m.auth_user_id === a.user_id)?.full_name ?? "Équipier");
+  const memberIdForAssignment = (a: any) => a.member_id ?? allowedMembers.find((m: any) => m.auth_user_id === a.user_id)?.id ?? "";
+  const namesFor = (slotId: string) => activeAssignmentsFor(slotId).map((a: any) => allowedMembers.find((m: any) => String(m.id) === String(memberIdForAssignment(a)))?.full_name ?? "Équipier");
   const selectedSlot = (slots.data ?? []).find((s: any) => s.id === selectedSlotId) ?? (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === detailDate);
   const graphismeModel = (models.data ?? []).find((m: any) => m.name.toLowerCase() === "graphisme");
 
@@ -206,10 +207,11 @@ function ServicesAutonomes() {
       if (slotError) throw slotError;
       const assignmentRows = (newSlots ?? []).flatMap((slot: any) => {
         const day = dateKey(slot.starts_at);
-        return Object.entries(assignmentsByPerson).filter(([, dates]) => dates.includes(day)).map(([uid]) => ({
-          period_id: period.id, slot_id: slot.id, user_id: uid, assignment_source: "direct",
-          status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString(),
-        }));
+        return Object.entries(assignmentsByPerson).filter(([, dates]) => dates.includes(day)).map(([memberId]) => {
+          const member = allowedMembers.find((m: any) => String(m.id) === memberId);
+          return { period_id: period.id, slot_id: slot.id, member_id: memberId, user_id: member?.auth_user_id ?? null, assignment_source: "direct",
+            status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString() };
+        });
       });
       const { error: assignmentError } = await (supabase as any).from("autonomous_service_assignments").insert(assignmentRows);
       if (assignmentError) throw assignmentError;
@@ -289,7 +291,7 @@ function ServicesAutonomes() {
             const copied = (oldAssignments ?? []).filter((a: any) => a.slot_id === previous.id && a.status === "confirmed");
             if (copied.length) {
               const { error: copyError } = await (supabase as any).from("autonomous_service_assignments").insert(copied.map((a: any) => ({
-                period_id: targetPeriod.id, slot_id: newSlot.id, user_id: a.user_id, assignment_source: "direct",
+                period_id: targetPeriod.id, slot_id: newSlot.id, user_id: a.user_id, member_id: a.member_id ?? null, assignment_source: "direct",
                 status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString(),
               })));
               if (copyError) throw copyError;
@@ -335,17 +337,18 @@ function ServicesAutonomes() {
         if (error) throw error;
       }
       const current = activeAssignmentsFor(slot.id);
-      const remove = current.filter((a: any) => !selectedPeople.includes(a.user_id));
+      const remove = current.filter((a: any) => !selectedPeople.includes(memberIdForAssignment(a)));
       for (const assignment of remove) {
         const { error } = await (supabase as any).from("autonomous_service_assignments").update({ status: "withdrawn", updated_at: new Date().toISOString() }).eq("id", assignment.id);
         if (error) throw error;
       }
-      const add = selectedPeople.filter((uid) => !current.some((a: any) => a.user_id === uid));
+      const add = selectedPeople.filter((memberId) => !current.some((a: any) => memberIdForAssignment(a) === memberId));
       if (add.length) {
-        const rows = add.map((uid) => ({
-          period_id: activePeriod.id, slot_id: slot.id, user_id: uid, assignment_source: "direct",
-          status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString(),
-        }));
+        const rows = add.map((memberId) => {
+          const member = allowedMembers.find((m: any) => String(m.id) === memberId);
+          return { period_id: activePeriod.id, slot_id: slot.id, member_id: memberId, user_id: member?.auth_user_id ?? null, assignment_source: "direct",
+            status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString() };
+        });
         const { error } = await (supabase as any).from("autonomous_service_assignments").insert(rows);
         if (error) throw error;
       }
@@ -364,7 +367,7 @@ function ServicesAutonomes() {
     const slot = (slots.data ?? []).find((s: any) => dateKey(s.starts_at) === day);
     setTaskNote(slot?.notes ?? "");
     setDeadlineAt(slot?.deadline_at ? new Date(new Date(slot.deadline_at).getTime()-new Date(slot.deadline_at).getTimezoneOffset()*60000).toISOString().slice(0,16) : "");
-    setSelectedPeople(slot ? activeAssignmentsFor(slot.id).map((a: any) => a.user_id) : []);
+    setSelectedPeople(slot ? activeAssignmentsFor(slot.id).map((a: any) => memberIdForAssignment(a)).filter(Boolean) : []);
     navigateView("day");
   };
 
@@ -382,7 +385,7 @@ function ServicesAutonomes() {
 
   const openGraphismeSlot = (slot: any) => {
     setSelectedSlotId(slot.id); setDetailDate(dateKey(slot.starts_at)); setTaskNote(slot.notes ?? "");
-    setSelectedPeople(activeAssignmentsFor(slot.id).map((a: any) => a.user_id)); setDeadlineAt(slot.deadline_at ? new Date(new Date(slot.deadline_at).getTime()-new Date(slot.deadline_at).getTimezoneOffset()*60000).toISOString().slice(0,16) : ""); navigateView("day");
+    setSelectedPeople(activeAssignmentsFor(slot.id).map((a: any) => memberIdForAssignment(a)).filter(Boolean)); setDeadlineAt(slot.deadline_at ? new Date(new Date(slot.deadline_at).getTime()-new Date(slot.deadline_at).getTimezoneOffset()*60000).toISOString().slice(0,16) : ""); navigateView("day");
   };
   const printGraphisme = () => {
     const graphSlots = (slots.data ?? []).filter((slot: any) => !!slot.program_id).sort((a: any, b: any) => a.starts_at.localeCompare(b.starts_at));
@@ -478,7 +481,7 @@ function ServicesAutonomes() {
         {serviceId && graphismeModel?.id === serviceId ? <div className="space-y-3 rounded-lg border p-3"><p className="text-sm text-muted-foreground">Le Graphisme récupère automatiquement les programmes du Planning général pour le mois choisi. Tu pourras ensuite répartir les réalisations entre les personnes et ajouter les consignes.</p>{existingPeriod && <p className="text-sm text-muted-foreground">Un planning Graphisme existe déjà pour ce mois : l’actualisation le mettra à jour sans effacer les affectations ni les consignes.</p>}<Button disabled={!canManage || syncGraphisme.isPending || programs.isLoading} onClick={() => { setGraphismeMonth(month); syncGraphisme.mutate(); }}>{syncGraphisme.isPending ? "Synchronisation…" : existingPeriod ? "Actualiser le planning Graphisme" : "Créer le planning Graphisme"}</Button></div> : existingPeriod ? <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><b>Un planning existe déjà pour ce service et ce mois.</b><p className="mt-1">Tu peux l'ouvrir pour le consulter ou le modifier.</p><Button className="mt-3" onClick={() => { setActivePeriodId(existingPeriod.id); navigateView("calendar"); }}>Ouvrir le planning existant</Button></div> : serviceId && <>
           <div className="space-y-3 rounded-lg border p-3">
             <div><Label>1. Choisis une personne</Label><p className="mt-1 text-xs text-muted-foreground">Membres du pôle : {(models.data ?? []).find((m: any) => m.id === serviceId)?.pole_name || "—"}. Les personnes proposées proviennent uniquement de ce pôle.</p></div>
-            <div className="flex flex-wrap gap-2">{allowedMembers.map((m: any) => { const count = (assignmentsByPerson[m.auth_user_id] ?? []).length; const active = activePersonId === m.auth_user_id; return <button type="button" key={m.auth_user_id} disabled={m.status !== "active" && !count} onClick={() => setActivePersonId(m.auth_user_id)} className={"rounded-lg border px-3 py-2 text-left text-sm " + (active ? "border-primary bg-primary text-primary-foreground" : count ? "border-emerald-300 bg-emerald-50 text-emerald-950" : "bg-background hover:bg-muted")}>{m.full_name}<span className="ml-2 text-xs opacity-80">{count ? `${count} date(s)` : ""}{m.status !== "active" ? " · Inactif" : ""}</span></button>; })}{allowedMembers.length === 0 && <p className="text-sm text-muted-foreground">Aucun membre actif associé à ce service.</p>}</div>
+            <div className="flex flex-wrap gap-2">{allowedMembers.map((m: any) => { const count = (assignmentsByPerson[String(m.id)] ?? []).length; const active = activePersonId === String(m.id); return <button type="button" key={m.id} disabled={m.status !== "active" && !count} onClick={() => setActivePersonId(String(m.id))} className={"rounded-lg border px-3 py-2 text-left text-sm " + (active ? "border-primary bg-primary text-primary-foreground" : count ? "border-emerald-300 bg-emerald-50 text-emerald-950" : "bg-background hover:bg-muted")}>{m.full_name}<span className="ml-2 text-xs opacity-80">{count ? `${count} date(s)` : ""}{!m.auth_user_id ? " · Sans compte" : ""}{m.status !== "active" ? " · Inactif" : ""}</span></button>; })}{allowedMembers.length === 0 && <p className="text-sm text-muted-foreground">Aucun membre actif associé à ce service.</p>}</div>
             {activePersonId && <div><div className="mb-2 flex items-center justify-between"><Label>2. Sélectionne les dates de cette personne</Label><span className="text-xs text-muted-foreground">{(assignmentsByPerson[activePersonId] ?? []).length} date(s)</span></div>
               <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">{["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((d) => <div key={d} className="py-2">{d}</div>)}</div>
               {validCalendarMonth ? <div className="grid grid-cols-7 gap-1 select-none" onPointerDown={(e) => {
