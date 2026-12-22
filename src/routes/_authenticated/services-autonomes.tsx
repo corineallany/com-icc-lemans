@@ -379,7 +379,10 @@ function ServicesAutonomes() {
       const date = dateKey(slot.starts_at);
       const names = namesFor(slot.id);
       const notes = slot.notes ?? "";
-      if (!isReels || !names.length) return [{ date, names, notes }];
+      // Seules les anciennes affectations de Réels de novembre 2026
+      // suivent encore la règle hebdomadaire historique. Les nouvelles dates
+      // restent strictement ponctuelles et ne sont jamais étendues.
+      if (!isReels || calendarMonth !== "2026-11" || !names.length) return [{ date, names, notes }];
       // Pour les Réels, une affectation représente toute la semaine éditoriale,
       // du dimanche au samedi : on répète les personnes dans chaque case.
       const sunday = new Date(date + "T12:00:00");
