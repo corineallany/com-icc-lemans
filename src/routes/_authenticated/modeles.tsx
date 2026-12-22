@@ -612,7 +612,7 @@ function Modeles() {
                 </div>
               </Field>
               <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-                Les modifications du modèle ne changent jamais rétroactivement les programmes déjà créés. Elles s’appliquent uniquement aux prochains programmes.
+                À l’enregistrement, vous choisissez la portée des changements : futurs programmes, anciennes occurrences à partir d’une date, toutes les anciennes occurrences ou modèle uniquement. Les champs du programme personnalisés manuellement sont préservés.
               </p>
             </div>
           ) : null}
