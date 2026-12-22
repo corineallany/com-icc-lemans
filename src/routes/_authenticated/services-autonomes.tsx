@@ -534,8 +534,9 @@ function ServicesAutonomes() {
           <div className="mb-3 flex items-center justify-between"><div><h3 className="font-semibold">Historique des modifications</h3><p className="text-xs text-muted-foreground">Les anciennes affectations restent conservées, même après retrait.</p></div><span className="text-xs text-muted-foreground">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length} action(s)</span></div>
           {(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).length === 0 ? <p className="text-sm text-muted-foreground">Aucune modification enregistrée pour cette date.</p> :
             <ol className="space-y-3">{(changeLog.data ?? []).filter((entry: any) => entry.slot_id === selectedSlot?.id).map((entry: any) => {
-              const personId = entry.after_data?.user_id ?? entry.before_data?.user_id;
-              const person = (members.data ?? []).find((m: any) => m.auth_user_id === personId)?.full_name ?? "Personne";
+              const personId = entry.after_data?.member_id ?? entry.before_data?.member_id;
+              const personUserId = entry.after_data?.user_id ?? entry.before_data?.user_id;
+              const person = (members.data ?? []).find((m: any) => (personId && String(m.id) === String(personId)) || (personUserId && m.auth_user_id === personUserId))?.full_name ?? "Personne";
               const actor = (members.data ?? []).find((m: any) => m.auth_user_id === entry.actor_id)?.full_name ?? "Membre de l'équipe";
               const action = entry.action === "person_added" ? "a ajouté" : entry.action === "person_removed" ? "a retiré" : entry.action === "instructions_updated" ? "a modifié les consignes" : "a modifié l'affectation";
               return <li key={entry.id} className="rounded-lg bg-muted/40 px-3 py-2 text-sm"><div><b>{actor}</b> {action}{entry.action.startsWith("person_") ? <> <b>{person}</b></> : null}</div><div className="mt-1 text-xs text-muted-foreground">{new Date(entry.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</div></li>;
