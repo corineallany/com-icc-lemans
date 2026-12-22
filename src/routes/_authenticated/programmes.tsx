@@ -58,6 +58,21 @@ function Programmes() {
     });
     return [...groups.entries()].sort((a, b) => period === "past" ? b[0].localeCompare(a[0]) : a[0].localeCompare(b[0]));
   }, [visibleRows, period]);
+  const pastMonthGroups = useMemo(() => {
+    const past = rows.filter((p: any) => !!p.start_date && p.start_date < today)
+      .sort((a: any, b: any) => String(b.start_date).localeCompare(String(a.start_date)) || String(a.start_time ?? "").localeCompare(String(b.start_time ?? "")));
+    const groups = new Map<string, { year: string; month: string; items: any[] }>();
+    past.forEach((p: any) => {
+      const date = String(p.start_date);
+      const key = date.slice(0, 7);
+      if (!groups.has(key)) {
+        const d = new Date(date + "T12:00:00");
+        groups.set(key, { year: String(d.getFullYear()), month: d.toLocaleDateString("fr-FR", { month: "long" }), items: [] });
+      }
+      groups.get(key)?.items.push(p);
+    });
+    return [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [rows, today]);
   if (programs.isLoading) return <AppShell title="Programme"><Skeleton className="h-40 rounded-xl" /></AppShell>;
   if (programs.isError) return <AppShell title="Programme"><EmptyState title="Impossible de charger les programmes" description="Réessaie dans quelques instants. Si le problème persiste, contacte l’administrateur." /></AppShell>;
   return <AppShell title="Programme" subtitle="Tous les programmes, du plus récent au plus ancien." actions={<Button asChild size="sm"><Link to="/administration" search={{ newProgram: "1" } as any}>＋ Nouveau programme</Link></Button>}>
@@ -84,5 +99,17 @@ function Programmes() {
         </details>;
       })}
     </div> : <EmptyState title={period === "past" ? "Aucun programme passé" : period === "today" ? "Aucun programme aujourd’hui" : "Aucun programme à venir"} description="Aucun programme ne correspond à cette recherche dans cette période." />}
+    {period !== "past" && pastMonthGroups.length > 0 ? <section className="mt-8">
+      <h2 className="mb-3 text-lg font-bold text-icc-violet">Programmes passés</h2>
+      <div className="space-y-2">{pastMonthGroups.map(([key, group]) => <details key={key} className="overflow-hidden rounded-xl border bg-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+          <span className="capitalize text-icc-violet">{group.month} <span className="text-foreground">{group.year}</span></span>
+          <span className="text-xs text-muted-foreground">{group.items.length} programme(s)</span>
+        </summary>
+        <div className="divide-y border-t">{group.items.map((p: any) => <Link key={p.id} to="/programme/$id" params={{ id: p.id }} className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-muted/40">
+          <span className="min-w-0"><b className="block truncate text-icc-violet">{p.title ?? "Programme sans titre"}</b><span className="mt-1 block text-xs text-muted-foreground">{formatProgramPeriod(p)}</span></span><span className="shrink-0 text-muted-foreground" aria-hidden="true">›</span>
+        </Link>)}</div>
+      </details>)}</div>
+    </section> : null}
   </AppShell>;
 }
