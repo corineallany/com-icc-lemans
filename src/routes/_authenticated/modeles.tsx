@@ -119,6 +119,16 @@ function parseTasks(text: string, poles: Array<{ id: string; name: string }>): R
 function Modeles() {
   const models = useQuery(programModelsQuery),
     poles = useQuery(polesQuery),
+    taskTemplates = useQuery({ queryKey: ["task-template-models"], queryFn: async () => {
+      const { data, error } = await (supabase as any).from("task_template_models").select("*").eq("deleted", false).eq("archived", false).order("name");
+      if (error) throw error;
+      return data ?? [];
+    } }),
+    templateLinks = useQuery({ queryKey: ["task-template-model-links"], queryFn: async () => {
+      const { data, error } = await (supabase as any).from("task_template_model_program_links").select("task_template_model_id,program_model_id").order("created_at");
+      if (error) throw error;
+      return data ?? [];
+    } }),
     qc = useQueryClient();
   const archivedPoles = useQuery({
     queryKey: ["archived-poles-for-models"],
@@ -363,8 +373,11 @@ function Modeles() {
 
   const editDraft = (m: ProgramModel): Draft => {
     const mm = modelAny(m);
-    const rich: RichTask[] =
-      Array.isArray(mm.task_templates) && mm.task_templates.length
+    const linkedTemplateId = (templateLinks.data ?? []).find((link: any) => link.program_model_id === m.id)?.task_template_model_id;
+    const centralTemplate = (taskTemplates.data ?? []).find((template: any) => template.id === linkedTemplateId);
+    const rich: RichTask[] = Array.isArray(centralTemplate?.tasks)
+      ? centralTemplate.tasks
+      : Array.isArray(mm.task_templates) && mm.task_templates.length
         ? mm.task_templates
         : arr(m.checklist).map((title) => ({ title }));
     return {
@@ -412,7 +425,7 @@ function Modeles() {
         </>
       }
     >
-      {models.isLoading ? (
+      {(models.isLoading || taskTemplates.isLoading || templateLinks.isLoading || poles.isLoading) ? (
         <Skeleton className="h-60 rounded-xl" />
       ) : rows.length === 0 ? (
         <EmptyState title={arch ? "Aucun modèle archivé" : "Aucun modèle"} />
@@ -420,6 +433,11 @@ function Modeles() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((m) => {
             const mm = modelAny(m);
+            const linkedTemplateId = (templateLinks.data ?? []).find((link: any) => link.program_model_id === m.id)?.task_template_model_id;
+            const centralTemplate = (taskTemplates.data ?? []).find((template: any) => template.id === linkedTemplateId);
+            const checklistTitles = Array.isArray(centralTemplate?.tasks)
+              ? centralTemplate.tasks.map((task: any) => task.title).filter(Boolean)
+              : arr(m.checklist);
             return (
               <Card key={m.id}>
                 <CardContent className="space-y-3 p-5">
@@ -443,14 +461,14 @@ function Modeles() {
                       ))}
                     </div>
                   </div>
-{arr(m.checklist).length ? (
+{checklistTitles.length ? (
                     <div>
                       <p className="mb-1 text-xs font-semibold">Tâches générées</p>
                       <ul className="space-y-1 text-xs text-muted-foreground">
-                        {arr(m.checklist).slice(0, 6).map((x) => <li key={x}>□ {x}</li>)}
+                        {checklistTitles.slice(0, 6).map((x: string) => <li key={x}>□ {x}</li>)}
                       </ul>
-                      {arr(m.checklist).length > 6 ? (
-                        <p className="mt-1 text-[11px] text-muted-foreground">+ {arr(m.checklist).length - 6} autre(s)</p>
+                      {checklistTitles.length > 6 ? (
+                        <p className="mt-1 text-[11px] text-muted-foreground">+ {checklistTitles.length - 6} autre(s)</p>
                       ) : null}
                     </div>
                   ) : null}
