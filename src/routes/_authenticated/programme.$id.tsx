@@ -888,29 +888,27 @@ function ProgramSheet() {
               <SelectValue placeholder="Choisir un modèle" />
             </SelectTrigger>
             <SelectContent>
-              {(models.data ?? [])
-                .filter((m) => !m.archived)
-                .map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name}
-                  </SelectItem>
-                ))}
+              {(taskTemplates.data ?? []).map((m: any) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           {chosenModel ? (
             <div className="space-y-2">
-              {arr(chosenModel.checklist).map((title) => (
-                <label key={title} className="flex items-center gap-3 rounded-lg border p-3">
+              {(Array.isArray(chosenModel.tasks) ? chosenModel.tasks : []).map((task: any, index: number) => (
+                <label key={task.title + "-" + index} className="flex items-center gap-3 rounded-lg border p-3">
                   <input
                     type="checkbox"
-                    checked={selectedTitles.includes(title)}
+                    checked={selectedTitles.includes(task.title)}
                     onChange={(e) =>
                       setSelectedTitles((x) =>
-                        e.target.checked ? [...x, title] : x.filter((v) => v !== title),
+                        e.target.checked ? [...x, task.title] : x.filter((v) => v !== task.title),
                       )
                     }
                   />
-                  <span>{title}</span>
+                  <span className="flex-1">{task.title}<span className="block text-xs text-muted-foreground">{task.priority && task.priority !== "normale" ? task.priority : ""}{task.due_offset_days != null ? " · J" + (task.due_offset_days >= 0 ? "+" : "") + task.due_offset_days : ""}</span></span>
                 </label>
               ))}
             </div>
@@ -949,13 +947,11 @@ function ProgramSheet() {
                 <SelectValue placeholder="Choisir le modèle" />
               </SelectTrigger>
               <SelectContent>
-                {(models.data ?? [])
-                  .filter((m) => !m.archived)
-                  .map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.name}
-                    </SelectItem>
-                  ))}
+                {(taskTemplates.data ?? []).map((m: any) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           )}
