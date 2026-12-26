@@ -18,7 +18,6 @@ import {
   membersQuery,
   polesQuery,
   programDocumentsQuery,
-  programModelsQuery,
   programsQuery,
   recurrenceLabel,
   timelineQuery,
@@ -73,6 +72,16 @@ const formatProgramPeriod = (p: any) => {
 
 const arr = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+const dateWithOffset = (value: string, days: number) => {
+  const date = new Date(value + "T12:00:00");
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+const dateOffset = (start: string, end: string) => {
+  const a = new Date(start + "T12:00:00").getTime();
+  const b = new Date(end + "T12:00:00").getTime();
+  return Math.round((b - a) / 86400000);
+};
 function ProgramSheet() {
   const { id } = Route.useParams();
   const focusDate = new URLSearchParams(window.location.search).get("date");
@@ -92,7 +101,11 @@ function ProgramSheet() {
     notes = useQuery(internalNotesQuery),
     timeline = useQuery(timelineQuery("program", id)),
     tasks = useQuery(tasksQuery),
-    models = useQuery(programModelsQuery);
+    taskTemplates = useQuery({ queryKey: ["task-template-models"], queryFn: async () => {
+      const { data, error } = await (supabase as any).from("task_template_models").select("*").eq("deleted", false).eq("archived", false).order("name");
+      if (error) throw error;
+      return data ?? [];
+    } });
 
   const refreshDocuments = () => {
     qc.invalidateQueries({ queryKey: ["program-documents"] });
@@ -418,11 +431,11 @@ function ProgramSheet() {
   const [importOpen, setImportOpen] = useState(false),
     [selectedModel, setSelectedModel] = useState(""),
     [selectedTitles, setSelectedTitles] = useState<string[]>([]);
-  const chosenModel = (models.data ?? []).find((m) => m.id === selectedModel);
+  const chosenModel = (taskTemplates.data ?? []).find((m: any) => m.id === selectedModel);
   const chooseModel = (mid: string) => {
     setSelectedModel(mid);
-    const m = (models.data ?? []).find((x) => x.id === mid);
-    setSelectedTitles(arr(m?.checklist));
+    const m = (taskTemplates.data ?? []).find((x: any) => x.id === mid);
+    setSelectedTitles(Array.isArray(m?.tasks) ? m.tasks.map((t: any) => t.title).filter(Boolean) : []);
   };
   const importTasks = useMutation({
     mutationFn: async () => {
