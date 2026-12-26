@@ -214,6 +214,52 @@ function Modeles() {
         const { error } = await table.insert({ id: modelId, version: 1, ...payload });
         if (error) throw error;
       }
+
+      // La checklist du modèle de programme est également enregistrée dans la bibliothèque centrale.
+      const { data: linkedTemplates, error: linksReadError } = await (supabase as any)
+        .from("task_template_model_program_links")
+        .select("task_template_model_id")
+        .eq("program_model_id", modelId)
+        .order("created_at", { ascending: true });
+      if (linksReadError) throw linksReadError;
+      const linkedTemplateId = linkedTemplates?.[0]?.task_template_model_id as string | undefined;
+      if (linkedTemplateId) {
+        const { data: existingTemplate, error: templateReadError } = await (supabase as any)
+          .from("task_template_models")
+          .select("version")
+          .eq("id", linkedTemplateId)
+          .maybeSingle();
+        if (templateReadError) throw templateReadError;
+        const { error: templateUpdateError } = await (supabase as any)
+          .from("task_template_models")
+          .update({
+            name: `${name} — checklist`,
+            description: v.description.trim() || null,
+            tasks: rich,
+            poles: v.poles,
+            version: Number(existingTemplate?.version ?? 1) + 1,
+          })
+          .eq("id", linkedTemplateId);
+        if (templateUpdateError) throw templateUpdateError;
+      } else if (rich.length) {
+        const templateId = `ttm_${crypto.randomUUID().replace(/-/g, "")}`;
+        const { error: templateInsertError } = await (supabase as any)
+          .from("task_template_models")
+          .insert({
+            id: templateId,
+            name: `${name} — checklist`,
+            description: v.description.trim() || null,
+            tasks: rich,
+            poles: v.poles,
+            version: 1,
+            created_by: (await supabase.auth.getUser()).data.user?.id ?? null,
+          });
+        if (templateInsertError) throw templateInsertError;
+        const { error: linkInsertError } = await (supabase as any)
+          .from("task_template_model_program_links")
+          .insert({ task_template_model_id: templateId, program_model_id: modelId });
+        if (linkInsertError) throw linkInsertError;
+      }
       setDraft((current) => (current ? { ...current, id: modelId } : current));
       // Une modification met à jour le modèle uniquement. La génération des occurrences
       // est réservée à la création initiale d’un nouveau modèle.
