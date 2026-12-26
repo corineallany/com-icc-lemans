@@ -441,19 +441,22 @@ function ProgramSheet() {
     mutationFn: async () => {
       if (!chosenModel) throw new Error("Choisissez un modèle.");
       const existing = new Set(programTasks.map((t) => t.title.trim().toLowerCase()));
-      const fresh = selectedTitles.filter((x) => !existing.has(x.trim().toLowerCase()));
+      const selectedTasks = (Array.isArray(chosenModel.tasks) ? chosenModel.tasks : [])
+        .filter((task: any) => selectedTitles.includes(task.title));
+      const fresh = selectedTasks.filter((task: any) => !existing.has(String(task.title ?? "").trim().toLowerCase()));
       if (!fresh.length)
         throw new Error("Toutes les tâches choisies existent déjà dans ce programme.");
-      const modelPoles = arr(chosenModel.poles);
+      const allowedPoleIds = new Set((program?.assignments ?? []).map((a) => a.pole_id));
       const firstOrder = programTasks.reduce((max, t) => Math.max(max, Number((t as any).sort_order ?? -1)), -1) + 1;
       const { error } = await (supabase as any)
         .from("tasks")
-        .insert(fresh.map((title, index) => ({
-          title,
+        .insert(fresh.map((task: any, index: number) => ({
+          title: task.title,
           program_id: id,
-          pole_id: modelPoles.length === 1 ? modelPoles[0] : null,
+          pole_id: task.pole_id && allowedPoleIds.has(task.pole_id) ? task.pole_id : null,
+          due_date: program?.start_date && task.due_offset_days != null ? dateWithOffset(program.start_date, Number(task.due_offset_days)) : null,
           status: "todo",
-          priority: "normale",
+          priority: task.priority ?? "normale",
           sort_order: firstOrder + index,
         })));
       if (error) throw error;
