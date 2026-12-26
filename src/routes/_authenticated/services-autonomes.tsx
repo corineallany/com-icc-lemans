@@ -127,7 +127,7 @@ function ServicesAutonomes() {
     const model = (models.data ?? []).find((m: any) => m.id === (activePeriod?.model_id || serviceId));
     if (!model) return [];
     const ids = new Set((memberPoles.data ?? []).filter((x: any) => x.pole_id === model.pole_id).map((x: any) => String(x.member_id)));
-    return (members.data ?? []).filter((m: any) => ids.has(String(m.id)));
+    const eligible = (members.data ?? []).filter((m: any) => ids.has(String(m.id)));\n    const byName = new Map<string, any>();\n    for (const member of eligible) {\n      const key = String(member.full_name ?? "").trim().toLocaleLowerCase("fr-FR");\n      const current = byName.get(key);\n      const rank = (status: string) => status === "active" ? 0 : status === "inactive" ? 1 : status === "archived" ? 2 : 3;\n      if (!current || rank(String(member.status)) < rank(String(current.status))) byName.set(key, member);\n    }\n    return [...byName.values()];
   }, [models.data, members.data, memberPoles.data, activePeriod?.model_id, serviceId]);
 
   const slots = useQuery({
