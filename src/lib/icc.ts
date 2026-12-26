@@ -2,6 +2,19 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 type Tables = Database["public"]["Tables"];
+/** Retourne une seule fiche par nom de membre, en privilégiant l'état le plus actuel. */
+export function dedupeMembersByName<T extends { id: string; full_name?: string | null; status?: string | null; updated_at?: string | null; created_at?: string | null }>(members: T[]): T[] {
+  const rank = (status: string | null | undefined) => status === "active" ? 0 : status === "inactive" ? 1 : status === "archived" ? 2 : 3;
+  const unique = new Map<string, T>();
+  for (const member of members) {
+    const name = String(member.full_name ?? "").trim().replace(/\\s+/g, " ").toLocaleLowerCase("fr-FR");
+    const key = name || String(member.id);
+    const current = unique.get(key);
+    if (!current || rank(member.status) < rank(current.status) || (rank(member.status) === rank(current.status) && String(member.updated_at ?? member.created_at ?? "") > String(current.updated_at ?? current.created_at ?? ""))) unique.set(key, member);
+  }
+  return [...unique.values()];
+}
+
 export type Pole = Tables["poles"]["Row"]; export type Member = Tables["members"]["Row"]; export type Program = Tables["programs"]["Row"]; export type Solicitation = Tables["solicitations"]["Row"]; export type AuditEntry = Tables["audit_log"]["Row"]; export type AppSettings = Tables["app_settings"]["Row"]; export type Notification = Tables["notifications"]["Row"]; export type ResponseStatus = Database["public"]["Enums"]["response_status"];
 function unwrap<T>(res:{data:T|null;error:{message:string}|null}):T{if(res.error)throw new Error(res.error.message);return(res.data??[])as T}
 export const polesQuery=queryOptions({queryKey:["poles"],queryFn:async()=>unwrap<any[]>(await (supabase as any).from("poles").select("*").eq("deleted",false).eq("archived",false).order("sort_order",{ascending:true}))});
