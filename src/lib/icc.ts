@@ -54,7 +54,7 @@ export const NOTIFICATION_EVENTS:Array<{key:string;label:string}>= [
  {key:"graphisme_deadline_rappel",label:"Rappel de deadline Graphisme"},
  {key:"indisponibilite",label:"Indisponibilité personnelle créée ou mise à jour"},
  {key:"conflit_planning",label:"Conflit de planning détecté"},
- {key:"tache",label:"Tâche assignée, modifiée ou arrivée à échéance"},
+ {key:"tache",label:"Tâche qui m’est affectée ou échéance"},
  {key:"post_service",label:"Retour collectif de post-service"},
  {key:"vie_equipe",label:"Événement Vie d’équipe créé ou modifié"},
  {key:"formation_affectation",label:"Formation attribuée"},
