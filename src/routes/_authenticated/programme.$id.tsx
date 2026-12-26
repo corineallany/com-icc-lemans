@@ -477,40 +477,55 @@ function ProgramSheet() {
     [targetModel, setTargetModel] = useState("");
   const saveTasksToModel = useMutation({
     mutationFn: async () => {
-      const titles = [...new Set(programTasks.map((t) => t.title.trim()).filter(Boolean))];
-      if (!titles.length) throw new Error("Le programme n'a aucune tâche à enregistrer.");
+      if (!programTasks.length) throw new Error("Le programme n'a aucune tâche à enregistrer.");
+      const taskRows = programTasks.map((task) => ({
+        title: task.title.trim(),
+        pole_id: task.pole_id ?? null,
+        priority: task.priority ?? "normale",
+        due_offset_days: task.due_date && program?.start_date ? dateOffset(program.start_date, task.due_date) : null,
+      })).filter((task) => task.title);
+      const poles = (program?.assignments ?? []).map((a) => a.pole_id);
+      let templateId: string;
       if (modelMode === "new") {
         if (!newModelName.trim()) throw new Error("Donnez un nom au nouveau modèle.");
-        const payload = {
-          id: `mdl_${crypto.randomUUID()}`,
-          name: newModelName.trim(),
-          description: program?.description ?? null,
-          program_type: program?.program_type ?? null,
-          format: program?.format ?? null,
-          audience: program?.audience ?? null,
-          tasks: program?.general_note ?? null,
-          poles: (program?.assignments ?? []).map((a) => a.pole_id),
-          checklist: titles,
-        };
-        const { error } = await supabase.from("program_models").insert(payload);
+        templateId = "ttm_" + crypto.randomUUID().replace(/-/g, "");
+        const { error } = await (supabase as any).from("task_template_models").insert({
+          id: templateId, name: newModelName.trim(), description: program?.description ?? null,
+          tasks: taskRows, poles, version: 1, created_by: userId ?? null,
+        });
         if (error) throw error;
-        return "Nouveau modèle créé";
+      } else {
+        const target = (taskTemplates.data ?? []).find((m: any) => m.id === targetModel);
+        if (!target) throw new Error("Choisissez un modèle existant.");
+        templateId = target.id;
+        const current = Array.isArray(target.tasks) ? target.tasks : [];
+        const seen = new Set(current.map((task: any) => String(task.title ?? "").trim().toLowerCase()));
+        const merged = [...current, ...taskRows.filter((task) => !seen.has(task.title.toLowerCase()))];
+        const { error } = await (supabase as any).from("task_template_models")
+          .update({ tasks: merged, poles: [...new Set([...arr(target.poles), ...poles])], version: Number(target.version ?? 1) + 1 })
+          .eq("id", templateId);
+        if (error) throw error;
       }
-      const target = (models.data ?? []).find((m) => m.id === targetModel);
-      if (!target) throw new Error("Choisissez un modèle existant.");
-      const merged = [...new Set([...arr(target.checklist), ...titles])];
-      const { error } = await supabase
-        .from("program_models")
-        .update({ checklist: merged })
-        .eq("id", target.id);
-      if (error) throw error;
-      return "Modèle enrichi";
+      const sourceModelId = program?.creation_key?.startsWith("model:") ? program.creation_key.split(":")[1] : null;
+      if (sourceModelId) {
+        const { data: existingLink, error: linkReadError } = await (supabase as any)
+          .from("task_template_model_program_links").select("task_template_model_id")
+          .eq("task_template_model_id", templateId).eq("program_model_id", sourceModelId).maybeSingle();
+        if (linkReadError) throw linkReadError;
+        if (!existingLink) {
+          const { error } = await (supabase as any).from("task_template_model_program_links")
+            .insert({ task_template_model_id: templateId, program_model_id: sourceModelId });
+          if (error) throw error;
+        }
+      }
+      return modelMode === "new" ? "Modèle de tâches créé dans la bibliothèque centrale" : "Bibliothèque de tâches enrichie";
     },
     onSuccess: (msg) => {
       setSaveModelOpen(false);
       setNewModelName("");
       setTargetModel("");
-      qc.invalidateQueries({ queryKey: ["program-models"] });
+      qc.invalidateQueries({ queryKey: ["task-template-models"] });
+      qc.invalidateQueries({ queryKey: ["task-template-model-links"] });
       toast.success(msg);
     },
     onError: (e: any) => toast.error(e.message),
