@@ -637,7 +637,7 @@ function Modeles() {
               <Field label="Tâches modèles enrichies par pôle">
                 <Textarea rows={7} value={draft.checklist} onChange={(e) => setDraft({ ...draft, checklist: e.target.value })} />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Une ligne par tâche. Format optionnel : <b>Titre | Pôle | priorité | J-2</b>. Exemple : “Préparer les visuels | Stories | haute | J-2”.
+                  Une ligne par tâche. Format optionnel : <b>Titre | Pôle | priorité | J-2</b>. Exemple : “Préparer les visuels | Stories | haute | J-2”. Cette checklist est synchronisée dans la bibliothèque centrale pour être réutilisée par les programmes.
                 </p>
               </Field>
               <Field label="Notifications par défaut">
