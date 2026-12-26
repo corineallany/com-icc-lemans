@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentRole } from "@/hooks/useAuth";
-import { logAction } from "@/lib/icc";
+import { dedupeMembersByName, logAction } from "@/lib/icc";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -220,7 +220,7 @@ export function ProgramParticipationPanel({ programId, assignments, members, pol
       {isStaff ? <select aria-label="Ajouter un service" className="h-9 rounded-md border bg-background px-3 text-sm" value="" onChange={(e) => e.target.value && addPole.mutate(e.target.value)}><option value="">+ Ajouter un service</option>{activePoles.filter((p) => !assignments.some((a) => a.pole_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
     </div>
     {assignments.length ? assignments.map((assignment) => {
-      const poleMembers = members.filter((m) => (memberships.data ?? []).some((x: any) => x.member_id === m.id && x.pole_id === assignment.pole_id) && !m.deleted && (!q || m.full_name?.toLocaleLowerCase("fr").includes(q)));
+      const poleMembers = dedupeMembersByName(members.filter((m) => (memberships.data ?? []).some((x: any) => x.member_id === m.id && x.pole_id === assignment.pole_id) && !m.deleted && (!q || m.full_name?.toLocaleLowerCase("fr").includes(q))));
       const assigned = activeRows.filter((r: any) => r.assignment_id === assignment.id);
       const assignedByMember = new Map(assigned.map((r: any) => [r.member_id, r]));
       return <section key={assignment.id} className="space-y-3 border-b pb-4 last:border-0">
