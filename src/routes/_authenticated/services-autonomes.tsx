@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentRole } from "@/hooks/useAuth";
-import { programsQuery } from "@/lib/icc";
+import { dedupeMembersByName, programsQuery } from "@/lib/icc";
 import { buildAutonomousCalendarHtml } from "@/lib/planning-print";
 
 export const Route = createFileRoute("/_authenticated/services-autonomes")({ component: ServicesAutonomes });
@@ -127,15 +127,7 @@ function ServicesAutonomes() {
     const model = (models.data ?? []).find((m: any) => m.id === (activePeriod?.model_id || serviceId));
     if (!model) return [];
     const ids = new Set((memberPoles.data ?? []).filter((x: any) => x.pole_id === model.pole_id).map((x: any) => String(x.member_id)));
-    const eligible = (members.data ?? []).filter((m: any) => ids.has(String(m.id)) );
-    const byName = new Map<string, any>();
-    for (const member of eligible) {
-      const key = String(member.full_name ?? "").trim().toLocaleLowerCase("fr-FR");
-      const current = byName.get(key);
-      const rank = (status: string) => status === "active" ? 0 : status === "inactive" ? 1 : status === "archived" ? 2 : 3;
-      if (!current || rank(String(member.status)) < rank(String(current.status))) byName.set(key, member);
-    }
-    return [...byName.values()];
+    return dedupeMembersByName((members.data ?? []).filter((m: any) => ids.has(String(m.id))));
   }, [models.data, members.data, memberPoles.data, activePeriod?.model_id, serviceId]);
 
   const slots = useQuery({
