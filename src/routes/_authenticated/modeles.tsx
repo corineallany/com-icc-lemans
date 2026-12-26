@@ -286,6 +286,8 @@ function Modeles() {
       refresh();
       qc.invalidateQueries({ queryKey: ["programs"] });
       qc.invalidateQueries({ queryKey: ["tasks"] });
+      qc.invalidateQueries({ queryKey: ["task-template-models"] });
+      qc.invalidateQueries({ queryKey: ["task-template-model-links"] });
     },
     onError: (e: Error) => toast.error(programError(e)),
   });
