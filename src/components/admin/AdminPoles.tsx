@@ -40,6 +40,9 @@ export function AdminPoles() {
   function refresh() {
     queryClient.invalidateQueries({ queryKey: ["poles"] });
     queryClient.invalidateQueries({ queryKey: ["members"] });
+    queryClient.invalidateQueries({ queryKey: ["programs"] });
+    queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    queryClient.invalidateQueries({ queryKey: ["task-template-models"] });
   }
 
   const save = useMutation({
